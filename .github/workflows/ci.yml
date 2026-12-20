@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: ['main', 'feat/**']
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify (guard, format, lint, typecheck, test, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Guard against paid-provider keys
+        run: pnpm guard:paid-keys
+
+      - name: Format check
+        run: pnpm format:check
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Unit tests
+        run: pnpm test
+
+      - name: Build packages
+        run: pnpm build
+
+  database:
+    name: Database (pgTAP)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Detect migrations
+        id: migrations
+        run: |
+          if compgen -G "supabase/migrations/*.sql" > /dev/null; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "No migrations yet (P1 scope). Skipping database tests."
+          fi
+
+      - uses: supabase/setup-cli@v1
+        if: steps.migrations.outputs.run == 'true'
+        with:
+          version: latest
+
+      - name: Start local stack and run pgTAP
+        if: steps.migrations.outputs.run == 'true'
+        run: |
+          supabase start
+          supabase test db

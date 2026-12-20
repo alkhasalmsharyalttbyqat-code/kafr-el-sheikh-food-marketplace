@@ -1,0 +1,11 @@
+{
+  "name": "@kfs/tsconfig",
+  "version": "0.0.0",
+  "private": true,
+  "files": [
+    "base.json",
+    "react-web.json",
+    "react-native.json",
+    "node.json"
+  ]
+}

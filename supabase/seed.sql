@@ -1,0 +1,2 @@
+-- Seed data is introduced in P1 together with the first migrations.
+-- Intentionally empty at P0.
