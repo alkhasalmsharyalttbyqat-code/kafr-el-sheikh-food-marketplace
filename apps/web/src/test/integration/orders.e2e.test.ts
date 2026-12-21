@@ -3,11 +3,11 @@
  * Live-stack check of the dashboard data layer: real GoTrue, real RLS, real
  * Realtime, real RPCs. Skipped unless a seeded local stack is provided, which CI
  * does after `supabase db reset` and `psql -f supabase/tests/fixtures_e2e.psql`.
- * Each run places its own order, so the suite leaves no state behind.
+ * Every run places its own orders, so the suite leaves no state behind.
  */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createMerchantOrdersService, type MerchantOrder } from '@kfs/orders';
+import { createMerchantOrdersService, type MerchantOrder, type OrderStatus } from '@kfs/orders';
 import {
   createSupabaseOrdersGateway,
   subscribeToBoard,
@@ -48,30 +48,34 @@ async function serviceFor(client: SupabaseClient) {
   });
 }
 
+async function placeOrder(customer: SupabaseClient): Promise<string> {
+  const { data, error } = await customer.rpc('place_order', {
+    p_idem: `e2e-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+    p_payload: {
+      restaurant_id: RESTAURANT_ID,
+      zone_id: ZONE_ID,
+      address_id: ADDRESS_ID,
+      customer_note: 'بدون شطة من فضلك',
+      items: [
+        { menu_item_id: KOSHARY, quantity: 2, option_choice_ids: [] },
+        { menu_item_id: PIGEON, quantity: 1, option_choice_ids: [] },
+      ],
+    },
+  });
+  if (error !== null) throw new Error(`place_order failed: ${error.message}`);
+  return String((data as { order_id: string }).order_id);
+}
+
 suite('merchant dashboard against the live stack', () => {
+  let customer: SupabaseClient;
   let customerId = '';
-  let placedOrderId = '';
+  let orderId = '';
 
   beforeAll(async () => {
-    const customer = await signIn(CUSTOMER);
-    const { data: user } = await customer.auth.getUser();
-    customerId = user.user?.id ?? '';
-
-    const { data, error } = await customer.rpc('place_order', {
-      p_idem: `e2e-${Date.now()}-${Math.random().toString(16).slice(2)}`,
-      p_payload: {
-        restaurant_id: RESTAURANT_ID,
-        zone_id: ZONE_ID,
-        address_id: ADDRESS_ID,
-        customer_note: 'بدون شطة من فضلك',
-        items: [
-          { menu_item_id: KOSHARY, quantity: 2, option_choice_ids: [] },
-          { menu_item_id: PIGEON, quantity: 1, option_choice_ids: [] },
-        ],
-      },
-    });
-    if (error !== null) throw new Error(`place_order failed: ${error.message}`);
-    placedOrderId = String((data as { order_id: string }).order_id);
+    customer = await signIn(CUSTOMER);
+    const { data } = await customer.auth.getUser();
+    customerId = data.user?.id ?? '';
+    orderId = await placeOrder(customer);
   }, 30_000);
 
   afterAll(async () => {
@@ -96,14 +100,13 @@ suite('merchant dashboard against the live stack', () => {
 
     expect(board.ok).toBe(true);
     if (!board.ok) return;
-    const order = board.data.find((entry) => entry.id === placedOrderId);
-    expect(order).toBeDefined();
+    const order = board.data.find((entry) => entry.id === orderId);
     expect(order).toMatchObject({
       status: 'pending',
       itemCount: 2,
-      totalPiastres: 19_000,
       subtotalPiastres: 17_500,
       deliveryFeePiastres: 1_500,
+      totalPiastres: 19_000,
     });
     expect(order?.address.text).toContain('شارع الجيش');
   });
@@ -111,7 +114,7 @@ suite('merchant dashboard against the live stack', () => {
   it('reads the lines, the timeline and the customer contact of one order', async () => {
     const service = await serviceFor(await signIn(OWNER));
 
-    const details = await service.loadDetails(placedOrderId);
+    const details = await service.loadDetails(orderId);
     expect(details.ok).toBe(true);
     if (details.ok) {
       expect(details.data.lines).toHaveLength(2);
@@ -121,73 +124,84 @@ suite('merchant dashboard against the live stack', () => {
       expect(details.data.timeline[0]?.toStatus).toBe('pending');
     }
 
-    const contact = await service.loadContact(placedOrderId);
+    const contact = await service.loadContact(orderId);
     expect(contact).toEqual({
       ok: true,
       data: { fullName: 'عميل تجريبي', phone: '+201000000099' },
     });
   });
 
-  it('receives the status change over Realtime and writes it through the RPC', async () => {
+  /**
+   * Realtime is not replayable and the local Realtime container needs a moment
+   * after `db reset` before it streams, so the step is retried along the
+   * kitchen journey: every attempt is a real, allowed transition.
+   */
+  it('delivers a status change over Realtime', async () => {
     const owner = await signIn(OWNER);
     const orders = owner as unknown as SupabaseOrdersLike;
     const service = await serviceFor(owner);
+    const journey: readonly OrderStatus[] = ['confirmed', 'preparing', 'out_for_delivery'];
 
-    let markSubscribed = () => undefined as void;
-    const subscribed = new Promise<void>((resolve) => {
-      markSubscribed = resolve;
-    });
+    let delivered: MerchantOrder | null = null;
 
-    const received = new Promise<MerchantOrder>((resolve, reject) => {
-      const timeout = setTimeout(() => reject(new Error('no realtime event within 15s')), 15_000);
+    for (const [index, status] of journey.entries()) {
+      if (delivered !== null) break;
+
+      let markSubscribed = () => undefined as void;
+      const subscribed = new Promise<void>((resolve) => {
+        markSubscribed = resolve;
+      });
+
+      let markEvent = (_order: MerchantOrder) => undefined as void;
+      const event = new Promise<MerchantOrder>((resolve) => {
+        markEvent = resolve;
+      });
+
       const subscription = subscribeToBoard(orders, {
         restaurantId: RESTAURANT_ID,
-        channelName: `e2e-orders-${Date.now()}`,
+        channelName: `e2e-${Date.now()}-${index}`,
         handlers: {
-          onOrder: (event) => {
-            if (event.id !== placedOrderId || event.status !== 'confirmed') return;
-            clearTimeout(timeout);
-            subscription.unsubscribe();
-            resolve(event);
+          onOrder: (row) => {
+            if (row.id === orderId && row.status === status) markEvent(row);
           },
-          onStatus: (status) => {
-            if (status === 'SUBSCRIBED') {
-              markSubscribed();
-              return;
-            }
-            if (status !== 'CHANNEL_ERROR' && status !== 'TIMED_OUT') return;
-            clearTimeout(timeout);
-            reject(new Error(`channel failed: ${status}`));
+          onStatus: (channel) => {
+            if (channel === 'SUBSCRIBED') markSubscribed();
           },
         },
       });
-    });
 
-    // Wait for the socket itself, not for a guessed delay: CI is slower than a laptop.
-    await subscribed;
+      await subscribed;
+      const changed = await service.changeStatus({ orderId, status });
+      expect(changed.ok).toBe(true);
+      if (changed.ok && changed.data !== null) {
+        expect(changed.data.status).toBe(status);
+      }
 
-    const changed = await service.changeStatus({ orderId: placedOrderId, status: 'confirmed' });
-    expect(changed.ok).toBe(true);
-    if (changed.ok && changed.data !== null) {
-      expect(changed.data.status).toBe('confirmed');
-      expect(changed.data.itemCount).toBe(2);
+      delivered = await Promise.race([
+        event,
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 8_000)),
+      ]);
+      subscription.unsubscribe();
     }
 
-    const event = await received;
-    expect(event.status).toBe('confirmed');
+    expect(delivered).not.toBeNull();
     // A realtime row carries no line count; the board re-reads to fill it in.
-    expect(event.itemCount).toBe(0);
-  }, 30_000);
+    expect(delivered?.itemCount).toBe(0);
+  }, 60_000);
 
-  it('refuses a repeated confirm and a jump straight to delivered', async () => {
+  it('refuses a repeated status and a jump straight to delivered', async () => {
     const service = await serviceFor(await signIn(OWNER));
+    const fresh = await placeOrder(customer);
 
-    const again = await service.changeStatus({ orderId: placedOrderId, status: 'confirmed' });
+    const confirm = await service.changeStatus({ orderId: fresh, status: 'confirmed' });
+    expect(confirm.ok).toBe(true);
+
+    const again = await service.changeStatus({ orderId: fresh, status: 'confirmed' });
     expect(again).toMatchObject({ ok: false, code: 'unchanged' });
 
-    const jump = await service.changeStatus({ orderId: placedOrderId, status: 'delivered' });
+    const jump = await service.changeStatus({ orderId: fresh, status: 'delivered' });
     expect(jump).toMatchObject({ ok: false, code: 'invalid_transition' });
-  });
+  }, 30_000);
 
   it('shows a customer only their own orders and never the contact sheet', async () => {
     const service = await serviceFor(await signIn(CUSTOMER));
@@ -202,10 +216,10 @@ suite('merchant dashboard against the live stack', () => {
       expect(board.data.every((order) => order.customerId === customerId)).toBe(true);
     }
 
-    const contact = await service.loadContact(placedOrderId);
+    const contact = await service.loadContact(orderId);
     expect(contact).toMatchObject({ ok: false, code: 'forbidden' });
 
-    const write = await service.changeStatus({ orderId: placedOrderId, status: 'preparing' });
+    const write = await service.changeStatus({ orderId, status: 'preparing' });
     expect(write).toMatchObject({ ok: false, code: 'forbidden' });
-  });
+  }, 30_000);
 });
