@@ -2,8 +2,8 @@
 
 Arabic-first food marketplace and delivery platform for Kafr El-Sheikh, Egypt.
 
-> **Status:** Phases P0–P5 complete, P6 (restaurant dashboard) delivered. The
-> customer app and the admin console are still ahead (P7/P8). No paid service is used.
+> **Status:** Phases P0–P6 complete, P7 (admin console) delivered. The customer
+> app (P8) is still ahead. No paid service is used.
 
 ## What this repository is
 
@@ -12,10 +12,15 @@ A pnpm + Turborepo monorepo. At P0 it contains the shared foundation only:
 ```
 apps/
   web/                    Restaurant dashboard (React + Vite, P6)
+  admin/                  Admin console (React + Vite, P7)
 packages/
   design-tokens/          Single source of truth for colors, type, spacing, motion
   shared/                 Money, order state machine, validation, env guard, i18n (ar)
   orders/                 Merchant order board: realtime merge, actions, error mapping
+  admin/                  Admin console logic: gateway, validation, error mapping, MFA steps
+  auth/                   Auth service: sessions, roles, MFA status, error mapping
+  catalog/                Search, public restaurant page, QR, menu schemas
+  media/                  Upload validation and WebP pipeline
   eslint-config/          Shared flat ESLint config
   tsconfig/               Shared TypeScript presets
 supabase/                 Local Supabase config, migrations, pgTAP tests
@@ -322,6 +327,50 @@ owns it (or the city administrator). `profiles` stays closed to merchants.
 | `apps/web/src/test/BoardScreen` | board, toasts, details panel, connection pill |
 | `apps/web/src/test/App` | sign-in, no membership, restaurant picker |
 | `215_order_contact` | staff, owner, manager, other shop, customers, admins, anon |
+
+## Admin console (P7)
+
+`apps/admin` (`@kfs/admin-web`) is the city administration console: geography,
+restaurants, orders, coupons, users, the audit trail and platform settings.
+
+```bash
+cp apps/admin/.env.example apps/admin/.env.local   # URL + anon key of the local stack
+pnpm --filter @kfs/admin-web dev                   # http://localhost:5174
+```
+
+**Nothing reaches the database without a second factor.** Boot resolves the
+session, then `mfaStatus()` decides the gate: no verified factor → enrollment
+(QR + secret), a factor but an `aal1` token → challenge, `aal2` → console. The
+SQL side repeats the check: `app.require_admin` refuses a write from an enrolled
+admin on `aal1` with `42501 MFA_REQUIRED`, so the screen is not the control.
+
+**Every write is an RPC** (`admin_save_zone`, `admin_set_zone_active`,
+`admin_save_coupon`, `admin_set_coupon_active`, `admin_set_city_active`,
+`admin_set_setting`, `admin_approve_restaurant`, `admin_set_blocked`,
+`admin_grant_role`, and `update_order_status`/`cancel_order` for orders). Each
+one resolves the caller's role and city, validates, and appends an `audit_log`
+row — the console's audit screen reads that table.
+
+**The console logic is a package, not a component tree.** `@kfs/admin` holds the
+gateway interface, validation (`toZonePayload`, `toCouponPayload` in piastres),
+error mapping to Arabic copy, and the MFA step machine; `apps/admin` only renders
+it. The gateway accepts a structural client subset, so the package needs no
+`supabase-js` at runtime and the app tests inject a fake gateway.
+
+**Feature flags are an allow-list.** `admin_set_setting` rejects unknown keys, so
+a typo cannot silently create a flag nobody reads. The settings screen states the
+zero-cost rule in Arabic: no paid provider can be enabled from here.
+
+| Test suite | Covers |
+|---|---|
+| `packages/admin/test/validation` | EGP↔piastres, zone/coupon rules, payload shape |
+| `packages/admin/test/service` | read scoping, write delegation, Arabic error mapping |
+| `packages/admin/test/gateway` | queries, RPC names and arguments, error unwrapping |
+| `apps/admin/src/test/App` | boot, login, MFA enroll/challenge, non-admin lockout |
+| `apps/admin/src/test/screens` | zone/coupon forms, approvals, cancel reason, flags |
+| `apps/admin/src/test/admin-journey` | approve → zone → coupon → flag → audit, end to end |
+| `216_admin_ops` | city scope, audit trail, MFA gate, flags, zone/coupon toggles |
+| `apps/admin/src/test/integration` | live stack: sign-in, real TOTP enrollment, aal1 refusal, RPC write, audit |
 
 ## Architecture decisions already fixed
 

@@ -21,6 +21,8 @@ decision log.
 | [0013](./0013-rls-as-authorization-boundary.md) | Row Level Security is the authorization boundary | Accepted |
 | [0014](./0014-server-side-order-pricing.md) | Order pricing is computed server-side | Accepted |
 | [0015](./0015-roles-in-database-not-jwt.md) | Roles live in the database, not in JWT claims | Accepted |
+| [0016](./0016-realtime-board-merge.md) | The merchant board merges realtime events | Accepted |
+| [0017](./0017-admin-writes-are-rpcs-behind-mfa.md) | Admin writes are RPCs behind an MFA gate | Accepted |
 
 ## Adding a decision
 

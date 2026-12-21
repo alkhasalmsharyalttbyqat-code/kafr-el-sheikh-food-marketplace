@@ -74,6 +74,47 @@ Repository memory for future sessions. Keep it short and factual.
 - UI tests run in jsdom (`apps/web/src/test`); they inject a fake service and a
   fake channel, so no network or Supabase instance is needed.
 
+## P7 admin console
+
+- `packages/admin` is the console's logic seam: `AdminGateway` (reads + writes),
+  `createAdminService` (validation, error mapping, `AdminResult`), `mfa.ts`
+  (`nextMfaStep`), `validation.ts` (EGP↔piastres, zone/coupon rules). The
+  gateway in `src/gateway/supabase.ts` takes a structural client subset, so the
+  package has no runtime dependency on supabase-js.
+- Every console write is an RPC: `admin_save_zone`, `admin_set_zone_active`,
+  `admin_save_coupon`, `admin_set_coupon_active`, `admin_set_city_active`,
+  `admin_set_setting`, `admin_approve_restaurant`, `admin_set_blocked`, plus
+  `update_order_status` for cancellations. No client `INSERT`/`UPDATE`.
+- Reads are city-scoped in the query *and* by RLS; a super admin passes
+  `city_id = null` only where the RPC allows the whole platform.
+- The MFA gate: an admin with zero verified factors must enroll; an aal1 token
+  with a factor must challenge; only aal2 opens the console. The SQL side
+  (`app.require_admin`) refuses writes from an enrolled admin on aal1 with
+  `MFA_REQUIRED`, so the UI guard is not the only line of defence.
+- `apps/admin` (Vite, port 5174) is a pure presentation layer: `App` owns the
+  boot → login → MFA → console stages, screens take `service` + `cityId`, and
+  `useAsync` wraps `AdminResult` into loading/error/ready.
+- Feature flags are an allow-list in `admin_set_setting`; adding a flag means a
+  migration, a `FEATURE_FLAGS` entry and i18n keys. The console refuses paid
+  providers by policy — the settings screen states it in Arabic.
+- Zone boundaries are stored as GeoJSON pasted into the form; an interactive OSM
+  polygon picker is not implemented yet (no map dependency in the bundle).
+- Console strings live under `admin.*` and `error.admin.*` in
+  `packages/shared/src/i18n/ar.ts`; field errors are translation keys returned by
+  `validation.ts` and translated by `Field`.
+- `admin_grant_role` and `admin_set_blocked` predate P7 and were redefined in the
+  P7 migration to call `app.admin_mfa_ok()`. Any new privileged RPC needs the same
+  gate; the console's role grant/block actions are super-admin only.
+- `apps/admin/src/test/integration/admin.e2e.test.ts` runs against the live stack
+  (CI step "Admin console end-to-end"). It enrolls a real TOTP factor from the
+  secret GoTrue returns, computes RFC 6238 codes with `node:crypto`, and unenrolls
+  in `afterAll`, so it is safe to re-run. `supabase/tests/fixtures_e2e.psql` seeds
+  `admin@kfs.test` as a city admin with no factor.
+- The live-stack fixtures leave rows behind (zones, orders, factors). pgTAP suites
+  that assert exact counts (`100_rls_catalog`, `101_rls_profiles`,
+  `102_rls_orders`) fail after an e2e run until `pnpm db:reset` — reset before
+  `pnpm db:test` when debugging.
+
 ## Environment quirks
 
 - The sandbox may lose `~/.local/bin/pnpm` between sessions; recreate with

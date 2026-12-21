@@ -825,14 +825,38 @@ isOneToOne: false
 "admin_approve_restaurant":
 { Args: { "p_approve": boolean,"p_note"?: string,"p_restaurant": string }; Returns: Json
                            },
+"admin_city_stats":
+{ Args: { "p_city": string,"p_days"?: number }; Returns: Json
+                           },
 "admin_grant_role":
 { Args: { "p_city": string,"p_role": string,"p_user": string }; Returns: Json
                            },
 "admin_review_restaurant_application":
 { Args: { "p_application": string,"p_approve": boolean,"p_note"?: string }; Returns: Json
                            },
+"admin_save_coupon":
+{ Args: { "p_city": string,"p_code": string,"p_coupon": string,"p_ends_at"?: string,"p_is_active"?: boolean,"p_max_discount_piastres"?: number,"p_min_order_piastres"?: number,"p_starts_at"?: string,"p_type": string,"p_usage_limit_per_user"?: number,"p_usage_limit_total"?: number,"p_value": number }; Returns: Json
+                           },
+"admin_save_zone":
+{ Args: { "p_boundary_geojson"?: Json,"p_city": string,"p_eta_max_minutes": number,"p_eta_min_minutes": number,"p_fee_piastres": number,"p_is_active"?: boolean,"p_min_order_piastres": number,"p_name_ar": string,"p_zone": string }; Returns: Json
+                           },
 "admin_set_blocked":
 { Args: { "p_blocked": boolean,"p_user": string }; Returns: Json
+                           },
+"admin_set_city_active":
+{ Args: { "p_active": boolean,"p_city": string }; Returns: Json
+                           },
+"admin_set_coupon_active":
+{ Args: { "p_active": boolean,"p_coupon": string }; Returns: Json
+                           },
+"admin_set_setting":
+{ Args: { "p_city": string,"p_key": string,"p_value": Json }; Returns: Json
+                           },
+"admin_set_zone_active":
+{ Args: { "p_active": boolean,"p_zone": string }; Returns: Json
+                           },
+"admin_usage_snapshots":
+{ Args: { "p_limit"?: number }; Returns: Json
                            },
 "cancel_order":
 { Args: { "p_order": string,"p_reason": string }; Returns: Json

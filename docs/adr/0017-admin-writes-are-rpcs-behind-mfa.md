@@ -1,0 +1,49 @@
+# ADR-0017: Admin writes are RPCs behind an MFA gate
+
+- **Status:** Accepted
+- **Date:** 2026-12-24
+- **Deciders:** Engineering
+
+## Context
+
+The admin console (P7) edits the platform: coverage zones and their fees, coupons,
+restaurant approval, order cancellation, user blocking, city activation and feature
+flags. These are the rows that decide what customers pay and who may sell. A stolen
+admin password alone must not be enough to change them, and a compromised browser
+must not be able to write them directly.
+
+The client already holds only the anon key (ADR-0009) and RLS is the authorization
+boundary (ADR-0013), so the question is where the extra rules live.
+
+## Decision
+
+1. Every console write is a `security definer` RPC: `admin_save_zone`,
+   `admin_set_zone_active`, `admin_save_coupon`, `admin_set_coupon_active`,
+   `admin_set_city_active`, `admin_set_setting`, `admin_approve_restaurant`,
+   `admin_set_blocked`, plus `update_order_status`/`cancel_order` for orders.
+   Clients never `INSERT` or `UPDATE` an admin-managed table.
+2. Each RPC resolves the caller through `app.require_admin(city)` which checks the
+   role row, the city scope and the assurance level. An admin who has a verified
+   TOTP factor but presents an `aal1` token is refused with `42501 MFA_REQUIRED`.
+3. Each write appends an `audit_log` row with the actor, the city, the entity and a
+   before/after payload. The console's audit screen reads that table, not a log file.
+4. Feature flags are an allow-list inside `admin_set_setting`; an unknown key is
+   rejected instead of silently stored.
+
+## Alternatives considered
+
+| Alternative | Why rejected |
+|---|---|
+| Direct table writes guarded by RLS policies | Policies would have to encode validation, audit and MFA; RLS cannot raise `MFA_REQUIRED` with a useful message and cannot write an audit row atomically |
+| A separate admin API service | A second deployable for one city's console; violates the modular monolith (ADR-0001) and the zero-cost rule (ADR-0012) |
+| `service_role` in an edge function | Adds a privileged secret and a second place to audit; the RPC path already runs with definer rights |
+| MFA enforced in the UI only | Bypassable by any HTTP client (ADR-0013) |
+
+## Consequences
+
+- Positive: one code path per write, validated and audited server-side; the UI's MFA
+  screen is a convenience, not the control; pgTAP can assert each refusal code.
+- Negative / cost: every new admin capability needs a migration and a pgTAP case
+  before the console can use it; the console cannot batch-write without a new RPC.
+- Follow-up work: an interactive OSM polygon picker for zone boundaries (today the
+  GeoJSON is pasted), and a Playwright journey against a seeded local stack.
