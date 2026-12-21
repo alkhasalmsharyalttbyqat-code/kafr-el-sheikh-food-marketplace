@@ -155,3 +155,17 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+# Monorepo / app artifacts
+.expo/
+apps/*/dist/
+apps/*/build/
+artifacts/
+
+# Supabase local state
+supabase/.branches/
+supabase/.temp/
+
+# OS
+.DS_Store
+Thumbs.db

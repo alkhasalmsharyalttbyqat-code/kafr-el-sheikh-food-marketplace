@@ -1,0 +1,7 @@
+pnpm-lock.yaml
+**/dist/**
+**/coverage/**
+**/.turbo/**
+**/*.md
+supabase/**/*.sql
+packages/db-types/src/database.types.ts
