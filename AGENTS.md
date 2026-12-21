@@ -60,3 +60,19 @@ Repository memory for future sessions. Keep it short and factual.
   instead of calling `supabase.auth` directly.
 - RLS tests must keep using `set local role` + `request.jwt.claims`; never the
   service-role key.
+
+## P4 catalog
+
+- Public reads go through `search_catalog` and `get_public_restaurant` (both
+  `SECURITY DEFINER` with explicit `status = 'active'` filters). Do not expose
+  `restaurants`/`menu_items` to `anon` directly.
+- Search scores are `numeric` rounded to four decimals; the keyset cursor is
+  `score,id`. Never build cursors on the client — pass `next_cursor` back.
+- Option writes resolve the restaurant through the parent row (`menu_item_id`,
+  `group_id`). A policy that reads the row being inserted cannot work in
+  `WITH CHECK`.
+- Uploads: `public-assets` only under `restaurants/{restaurant_id}/{kind}/`, webp
+  or jpg/png, ≤ 5 MB, extension must match the declared MIME type.
+  `public_assets_guard` runs `AFTER INSERT` so RLS decides authorization first.
+- Client code uses `@kfs/catalog` and `@kfs/media`; the QR code points at
+  `/r/{slug}` and must be built from an https origin.
