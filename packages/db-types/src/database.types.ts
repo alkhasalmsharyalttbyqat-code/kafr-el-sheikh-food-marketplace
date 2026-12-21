@@ -822,6 +822,9 @@ isOneToOne: false
             "accept_restaurant_invite":
 { Args: { "p_token": string }; Returns: Json
                            },
+"admin_approve_restaurant":
+{ Args: { "p_approve": boolean,"p_note"?: string,"p_restaurant": string }; Returns: Json
+                           },
 "admin_grant_role":
 { Args: { "p_city": string,"p_role": string,"p_user": string }; Returns: Json
                            },
@@ -830,6 +833,17 @@ isOneToOne: false
                            },
 "admin_set_blocked":
 { Args: { "p_blocked": boolean,"p_user": string }; Returns: Json
+                           },
+"get_public_restaurant":
+{ Args: { "p_slug": string }; Returns: Json
+                           },
+"search_catalog":
+{ Args: { "p_city_id"?: string,"p_cursor"?: string,"p_limit"?: number,"p_query": string }; Returns: {
+              "id": string,"image_url": string,"kind": string,"name_ar": string,"next_cursor": string,"price_piastres": number,"restaurant_id": string,"restaurant_slug": string,"score": number,"subtitle_ar": string
+            }[]
+                           },
+"set_restaurant_accepting":
+{ Args: { "p_accepting": boolean,"p_restaurant": string }; Returns: Json
                            },
 "submit_restaurant_application":
 { Args: { "p_payload": Json }; Returns: Json

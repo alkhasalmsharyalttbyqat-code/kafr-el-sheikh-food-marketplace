@@ -167,6 +167,59 @@ const auth = createAuthService({
 | `203_roles_and_block` | role grants, city scope, blocking/unblocking |
 | `packages/auth/test` | validation, error mapping, sessions, roles, service flows |
 
+## Catalog and restaurants (P4)
+
+**Search is Arabic-first and runs in Postgres.** `search_catalog(query, city_id,
+limit, cursor)` blends `pg_trgm` similarity with `simple` full-text ranking and
+returns restaurants and dishes in one keyset-paginated list. `simple` is used
+because Arabic stemming is not available; trigram similarity covers spelling
+variants and prefixes. Only `active` restaurants, active categories and
+available dishes are reachable, and the function is `SECURITY DEFINER` with an
+explicit filter instead of relying on the caller's RLS.
+
+**The public page is one call.** `get_public_restaurant(slug)` returns the
+restaurant, its hours, delivery zones and the full menu with option groups and
+choices, ready for the customer app and for the QR landing page
+`/r/{slug}`.
+
+**Menu writes are guarded in three layers:** RLS by restaurant membership,
+constraints in the schema (`price_piastres >= 0`, https image URLs, one row per
+weekday), and triggers that keep a restaurant inside its own city's coverage
+zones. Option groups and choices resolve the restaurant through their parent
+row, which fixes an insert path that P2 had closed by accident.
+
+**Uploads are constrained twice.** The bucket enforces the declared MIME type;
+`public_assets_guard` enforces the path contract
+`restaurants/{restaurant_id}/{kind}/{random}.webp`, an extension that matches
+the type, and a 5 MB ceiling. `@kfs/media` reads the magic bytes before the
+upload, converts to WebP with an injected transformer, and never sends the
+original file name.
+
+**Administration** approves or suspends a restaurant through
+`admin_approve_restaurant` (city admin or super admin, audited), and owners open
+or close the shop through `set_restaurant_accepting`.
+
+```ts
+import { createCatalogService, restaurantQrSvg, publicRestaurantUrl } from '@kfs/catalog';
+import { createSupabaseCatalogGateway } from '@kfs/catalog/supabase';
+import { prepareWebpUpload } from '@kfs/media';
+
+const catalog = createCatalogService({
+  gateway: createSupabaseCatalogGateway(supabase),
+});
+const page = await catalog.publicPage('koshary-el-sheikh');
+```
+
+| Test suite | Covers |
+|---|---|
+| `204_catalog_crud` | menu, options, hours and zones under RLS; city-scoped zones |
+| `205_catalog_search` | Arabic matching, visibility rules, city filter, pagination |
+| `206_public_page` | payload shape, hidden categories, draft/suspended 404s |
+| `207_storage_guard` | path contract, type/extension match, size limit, RLS |
+| `208_restaurant_approval` | approval, suspension, audit trail, open/close toggle |
+| `packages/media/test` | MIME sniffing, validation, path building, WebP pipeline |
+| `packages/catalog/test` | search input, schemas, payload parsing, QR, service errors |
+
 ## Architecture decisions already fixed
 
 - Expo + React Native + TypeScript (customer app), React + Vite + TypeScript (console)

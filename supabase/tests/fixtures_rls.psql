@@ -137,8 +137,12 @@ insert into public.consent_log (user_id, scope, order_id) values
 
 insert into public.outbox_events (type, payload) values ('order.created', '{}'::jsonb);
 
-insert into storage.objects (id, bucket_id, name) values
+insert into storage.objects (id, bucket_id, name, owner, metadata) values
   ('51000000-0000-0000-0000-000000000001', 'public-assets',
-   'restaurants/f1000000-0000-0000-0000-000000000001/menu/logo.webp'),
+   'restaurants/f1000000-0000-0000-0000-000000000001/menu/logo.webp',
+   'e1000000-0000-0000-0000-000000000001',
+   '{"mimetype": "image/webp", "size": 20480}'::jsonb),
   ('51000000-0000-0000-0000-000000000002', 'private-docs',
-   'restaurants/f1000000-0000-0000-0000-000000000001/docs/licence.pdf');
+   'restaurants/f1000000-0000-0000-0000-000000000001/docs/licence.pdf',
+   'e1000000-0000-0000-0000-000000000001',
+   '{"mimetype": "application/pdf", "size": 51200}'::jsonb);

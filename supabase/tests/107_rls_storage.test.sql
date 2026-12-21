@@ -18,9 +18,11 @@ reset role;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"e1000000-0000-0000-0000-000000000001","role":"authenticated"}';
 with u as (
-  insert into storage.objects (id, bucket_id, name)
+  insert into storage.objects (id, bucket_id, name, owner, metadata)
   values ('51000000-0000-0000-0000-0000000000a1', 'public-assets',
-          'restaurants/f1000000-0000-0000-0000-000000000001/menu/new.webp') returning 1
+          'restaurants/f1000000-0000-0000-0000-000000000001/menu/new.webp',
+          'e1000000-0000-0000-0000-000000000001',
+          '{"mimetype": "image/webp", "size": 20480}'::jsonb) returning 1
 )
 select is((select count(*) from u), 1::bigint, 'owner may upload into their own folder');
 reset role;
