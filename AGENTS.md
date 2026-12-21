@@ -32,3 +32,17 @@ Repository memory for future sessions. Keep it short and factual.
 - The sandbox may lose `~/.local/bin/pnpm` between sessions; recreate with
   `printf '#!/bin/sh\nexec corepack pnpm "$@"\n' > ~/.local/bin/pnpm && chmod +x ~/.local/bin/pnpm`.
 - Docker needs `sudo dockerd` started manually and `sudo chmod 666 /var/run/docker.sock`.
+
+## P2 security model
+
+- Authorization truth lives in the database (`user_platform_roles`, `restaurant_members`),
+  never in JWT claims. Helpers in `app.*` read those tables as SECURITY DEFINER.
+- Clients have no INSERT/UPDATE on `orders`, `order_items`, `order_item_options`,
+  `order_status_history`, `coupon_redemptions` or `audit_log`. Order writes are RPC-only (P5).
+- Adding a table means adding: grants in a migration, at least one policy, and a row in
+  `111_rls_coverage` expectations. `supabase test db` fails otherwise.
+- Never add `using (true)` to a policy on private data, and never grant write on
+  financial tables to `anon`/`authenticated`.
+- RLS tests switch role with `set local role authenticated` + `set local request.jwt.claims`;
+  reset both (`reset role; set local request.jwt.claims = '';`) before the next block.
+- Test helpers: `supabase/tests/fixtures_rls.psql` (two cities, two restaurants, five roles).

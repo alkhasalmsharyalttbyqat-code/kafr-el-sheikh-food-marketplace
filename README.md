@@ -87,6 +87,43 @@ Rules the database enforces itself:
 The Supabase CLI is pinned to `2.122.1` everywhere (CLI 3.x renamed `[inbucket]`
 and would refuse the current `config.toml`).
 
+## Security (P2)
+
+- `app` schema holds the authorization helpers (`app.is_restaurant_member`,
+  `app.is_city_admin`, `app.can_read_order`, ...). All are `SECURITY DEFINER`
+  with `search_path = ''`; `anon`/`authenticated` only get EXECUTE because the
+  policies evaluate them as the caller.
+- 55 RLS policies implement the section 10.2 role matrix over all 31 tables.
+- Default Supabase grants are revoked. `anon` keeps SELECT on the public catalog
+  only; financial and audit tables are read-only for clients, and orders are
+  written through RPC in P5.
+- Guard triggers block self-escalation: restaurant status/rating (admin only),
+  `profiles.is_blocked` (platform only), changing your own membership role and
+  removing the last owner.
+- Storage: `public-assets` (public read, restaurant-manager write) and
+  `private-docs` (admin read, restaurant write), both path-scoped to
+  `restaurants/{id}/...`.
+- Realtime streams `orders`; Postgres Changes applies the same RLS policies.
+- Audit triggers record every change to cities, zones, restaurants, teams,
+  platform roles, coupons, promotions and settings.
+- Location sharing (D-08) stops the moment an order is delivered, cancelled or
+  rejected, and the coordinates are wiped.
+
+| Test suite | Covers |
+|---|---|
+| `100_rls_catalog` | anonymous browsing, hidden draft restaurants |
+| `101_rls_profiles` | self-service profile, admin scope, no self-escalation |
+| `102_rls_orders` | customer / staff / admin / super scopes, write denial |
+| `103_rls_restaurant_ops` | owner/manager edits, staff read-only, cross-restaurant denial |
+| `104_rls_team` | team management, owner protection, self-role change |
+| `105_rls_admin` | city vs platform scope, settings, coupons, role grants |
+| `106_rls_privacy` | location share expiry/revocation, consent log |
+| `107_rls_storage` | bucket path policies |
+| `108_rls_grants` | GRANT/REVOKE matrix |
+| `109_audit` | audit trail contents and immutability |
+| `110_helpers` | authorization helpers |
+| `111_rls_coverage` | no table without RLS, no grant without a policy |
+
 ## Architecture decisions already fixed
 
 - Expo + React Native + TypeScript (customer app), React + Vite + TypeScript (console)
