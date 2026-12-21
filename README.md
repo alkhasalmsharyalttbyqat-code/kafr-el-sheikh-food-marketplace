@@ -220,6 +220,63 @@ const page = await catalog.publicPage('koshary-el-sheikh');
 | `packages/media/test` | MIME sniffing, validation, path building, WebP pipeline |
 | `packages/catalog/test` | search input, schemas, payload parsing, QR, service errors |
 
+## Orders and cash on delivery (P5)
+
+**One call places an order.** `place_order(payload, idempotency_key)` is the only
+write path. It re-reads the shop, the zone and every dish inside the same
+transaction, so the client cannot influence money: `subtotal_piastres`,
+`delivery_fee_piastres`, `discount_piastres` and `total_piastres` in the payload
+are ignored, and the totals come back computed. The response carries the order
+number (`KFS-000123`), the applied discount and a `replayed` flag.
+
+**Every rejection has a code.** The RPC raises `AUTH_REQUIRED`, `CART_EMPTY`,
+`CART_TOO_LARGE`, `ITEM_INVALID`, `ITEM_UNAVAILABLE`,
+`OPTION_SELECTION_INVALID`, `RESTAURANT_UNAVAILABLE`, `RESTAURANT_CLOSED`,
+`ZONE_NOT_SERVED`, `MIN_ORDER_NOT_MET`, `COUPON_INVALID`, `COUPON_MIN_ORDER`,
+`COUPON_EXHAUSTED`, `COUPON_USED`, `ADDRESS_INVALID`, `ADDRESS_ZONE_MISMATCH`,
+`CITY_MISMATCH`, `NOTE_TOO_LONG`, `IDEMPOTENCY_KEY_INVALID`,
+`FULFILLMENT_UNSUPPORTED` and `RATE_LIMITED`; the lifecycle adds
+`ORDER_NOT_FOUND`, `FORBIDDEN`, `STATUS_INVALID`, `STATUS_UNCHANGED`,
+`ORDER_TRANSITION_NOT_ALLOWED`, `CANCEL_WINDOW_CLOSED`, `CANCEL_NOT_ALLOWED`,
+`CANCEL_REASON_REQUIRED` and `ORDER_ALREADY_CLOSED`. Clients map these to Arabic
+copy instead of parsing messages.
+
+**Retries are safe.** `(customer_id, idempotency_key)` is unique. A repeat call
+returns the first order with `replayed = true`; a lost race surfaces as the same
+unique violation, which the function turns into the winning row. A call that
+fails halfway leaves nothing behind: the order, its lines, the coupon redemption,
+the status history and the outbox event share one transaction.
+
+**Coupons are validated twice.** `validate_coupon(code, subtotal, restaurant)`
+answers "would this work?" without consuming anything, and `place_order` applies
+the same rules again under a row lock: window, city, restaurant binding, minimum
+order, global and per-user limits. Percentage coupons are capped by
+`max_discount_piastres`, fixed coupons never exceed the subtotal, and cancelling
+an order releases its quota.
+
+**The lifecycle is a fixed matrix.** `app.order_transition_allowed` lists the
+nine legal moves; `tg_orders_status_matrix_guard` enforces them even for a direct
+`UPDATE`, and `update_order_status` adds the role check (staff of the shop, city
+admin, super admin) plus the audit, history and outbox rows. `cancel_order` adds
+the policy: a customer may withdraw a pending order within ten minutes, the
+restaurant may cancel until the order leaves, administration may cancel until it
+is final, and a reason of at least three characters is always required. Delivery
+wipes the shared location through the existing trigger.
+
+**Rate limiting is configuration.** `app.order_rate_limit(city)` reads
+`settings['orders.rate_limit_per_minute']` for the city and falls back to five
+orders per minute, then `place_order` counts the customer's orders in the last
+minute and raises `RATE_LIMITED` (`53400`).
+
+| Test suite | Covers |
+|---|---|
+| `209_place_order` | happy path, server-side pricing, snapshots, trail, outbox, audit |
+| `210_place_order_guards` | every rejection code, rate limit, no partial writes |
+| `211_order_money` | forged totals, coupon caps, scope, limits, `validate_coupon` |
+| `212_order_idempotency` | replay, unique index, rollback on a late failure |
+| `213_order_status` | matrix, role checks, timestamps, audit and outbox per step |
+| `214_cancel_order` | customer window, restaurant and admin limits, trail |
+
 ## Architecture decisions already fixed
 
 - Expo + React Native + TypeScript (customer app), React + Vite + TypeScript (console)

@@ -834,8 +834,14 @@ isOneToOne: false
 "admin_set_blocked":
 { Args: { "p_blocked": boolean,"p_user": string }; Returns: Json
                            },
+"cancel_order":
+{ Args: { "p_order": string,"p_reason": string }; Returns: Json
+                           },
 "get_public_restaurant":
 { Args: { "p_slug": string }; Returns: Json
+                           },
+"place_order":
+{ Args: { "p_idem": string,"p_payload": Json }; Returns: Json
                            },
 "search_catalog":
 { Args: { "p_city_id"?: string,"p_cursor"?: string,"p_limit"?: number,"p_query": string }; Returns: {
@@ -850,6 +856,12 @@ isOneToOne: false
                            },
 "tg_actor_profile_id":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"update_order_status":
+{ Args: { "p_note"?: string,"p_order": string,"p_status": string }; Returns: Json
+                           },
+"validate_coupon":
+{ Args: { "p_code": string,"p_restaurant": string,"p_subtotal": number }; Returns: Json
                            }
           }
           Enums: {

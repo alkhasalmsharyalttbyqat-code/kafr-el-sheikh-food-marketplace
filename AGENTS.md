@@ -27,6 +27,32 @@ Repository memory for future sessions. Keep it short and factual.
   real credentials anywhere.
 - Branch flow: `feat/pN-*` branches, no direct pushes to `main`, no force-push.
 
+## P5 orders
+
+- Orders are written only through `place_order`, `update_order_status` and
+  `cancel_order`. Never grant INSERT/UPDATE on `orders`, `order_items`,
+  `order_item_options`, `order_status_history` or `coupon_redemptions`.
+- Money is computed server-side. The payload may carry totals; they are ignored.
+  Never trust `subtotal_piastres`/`total_piastres` from a client, and never let a
+  discount exceed the subtotal.
+- The status matrix lives in `app.order_transition_allowed` and is enforced by
+  `tg_orders_status_matrix_guard`. Adding a status means updating the helper, the
+  guard, `update_order_status`, the notification trigger and tests `213`/`214`.
+- Idempotency: `(customer_id, idempotency_key)` is unique. The replay lookup is an
+  optimisation; the unique index is the real guarantee, and the handler must keep
+  returning the winning row on `unique_violation`.
+- Rate limiting reads `settings['orders.rate_limit_per_minute']` per city with a
+  default of five. Do not hardcode limits inside the function body.
+- Cancellation windows: customer = pending and under ten minutes; restaurant =
+  pending/confirmed/preparing; admin = anything not final. A reason of at least
+  three characters is mandatory everywhere.
+- Tests in `209`–`214` mutate catalog state as the table owner. Toggle with
+  `reset role; set local request.jwt.claims = '';` before the `UPDATE`, then
+  restore `set local role authenticated` + claims, otherwise RLS silently updates
+  zero rows and the assertion passes for the wrong reason.
+- `plan(n)` must match the number of assertions exactly; pgTAP reports a mismatch
+  as two extra failed tests, not as a plan error only.
+
 ## Environment quirks
 
 - The sandbox may lose `~/.local/bin/pnpm` between sessions; recreate with
