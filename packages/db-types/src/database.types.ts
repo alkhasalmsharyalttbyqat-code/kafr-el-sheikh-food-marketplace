@@ -840,6 +840,9 @@ isOneToOne: false
 "get_public_restaurant":
 { Args: { "p_slug": string }; Returns: Json
                            },
+"order_contact":
+{ Args: { "p_order": string }; Returns: Json
+                           },
 "place_order":
 { Args: { "p_idem": string,"p_payload": Json }; Returns: Json
                            },

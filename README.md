@@ -2,18 +2,20 @@
 
 Arabic-first food marketplace and delivery platform for Kafr El-Sheikh, Egypt.
 
-> **Status:** Phase P0 (foundation) complete. No application screens yet — those start
-> in P6/P7/P8 per the architecture roadmap. No paid service is used.
+> **Status:** Phases P0–P5 complete, P6 (restaurant dashboard) delivered. The
+> customer app and the admin console are still ahead (P7/P8). No paid service is used.
 
 ## What this repository is
 
 A pnpm + Turborepo monorepo. At P0 it contains the shared foundation only:
 
 ```
-apps/                     Application shells (created in P6/P7/P8)
+apps/
+  web/                    Restaurant dashboard (React + Vite, P6)
 packages/
   design-tokens/          Single source of truth for colors, type, spacing, motion
   shared/                 Money, order state machine, validation, env guard, i18n (ar)
+  orders/                 Merchant order board: realtime merge, actions, error mapping
   eslint-config/          Shared flat ESLint config
   tsconfig/               Shared TypeScript presets
 supabase/                 Local Supabase config, migrations, pgTAP tests
@@ -276,6 +278,50 @@ minute and raises `RATE_LIMITED` (`53400`).
 | `212_order_idempotency` | replay, unique index, rollback on a late failure |
 | `213_order_status` | matrix, role checks, timestamps, audit and outbox per step |
 | `214_cancel_order` | customer window, restaurant and admin limits, trail |
+
+## Restaurant dashboard (P6)
+
+`apps/web` is the merchant console: the live order board, the order sheet, and
+the actions the database allows.
+
+```bash
+cp apps/web/.env.example apps/web/.env.local   # URL + anon key of the local stack
+pnpm --filter @kfs/web dev                     # http://localhost:5173
+```
+
+**The screen is a view of the server, not a second source of truth.** Orders are
+read through RLS (`orders`, `order_items`, `order_item_options`,
+`order_status_history`), and every write goes through the P5 RPCs:
+`update_order_status` for the kitchen steps and `cancel_order` for a withdrawal.
+There is no `UPDATE` path, no service-role key, and no client-side permission
+check that the database does not repeat.
+
+**Live, but never out of order.** `subscribeToBoard` listens to
+`postgres_changes` on `orders`, filtered by `restaurant_id` — Realtime applies the
+same RLS policies, so the filter is a convenience. `mergeOrder` accepts a row only
+when its `updated_at` is strictly newer, compares timestamps at microsecond
+precision (Postgres trims trailing zeros, so strings cannot be compared), keeps
+the known line count when the event omits it, and asks for a single re-read when
+two different rows share an instant instead of guessing.
+
+**A drop is visible and self-healing.** `reduceConnection` drives the indicator
+(`connecting` → `live` → `reconnecting`/`offline`), the board re-subscribes with
+jittered exponential backoff, and the first successful subscribe after a drop
+triggers one server read, which is what replaces the events missed while offline.
+
+**One extra read, tightly scoped.** `order_contact(order_id)` returns the
+customer's name and phone for one order, only to the staff of the restaurant that
+owns it (or the city administrator). `profiles` stays closed to merchants.
+
+| Test suite | Covers |
+|---|---|
+| `packages/orders/test/merge` | newer/stale/duplicate/ambiguous events, snapshots |
+| `packages/orders/test/connection` | indicator states, resync-once, backoff bounds |
+| `packages/orders/test/gateway` | queries, RPC arguments, channel filter, unsubscribe |
+| `apps/web/src/test/useMerchantBoard` | live insert/update, ignored stale events, reconnect, actions |
+| `apps/web/src/test/BoardScreen` | board, toasts, details panel, connection pill |
+| `apps/web/src/test/App` | sign-in, no membership, restaurant picker |
+| `215_order_contact` | staff, owner, manager, other shop, customers, admins, anon |
 
 ## Architecture decisions already fixed
 
