@@ -12,6 +12,7 @@ insert into auth.users (id, instance_id, aud, role, email, created_at, updated_a
   ('e3000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'staff1@example.test', now(), now()),
   ('e4000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'owner2@example.test', now(), now());
 
+-- handle_new_user already created the row; keep the fixture names.
 insert into public.profiles (id, full_name) values
   ('c1000000-0000-0000-0000-000000000001', 'عميل أ'),
   ('c2000000-0000-0000-0000-000000000002', 'عميل ب'),
@@ -21,7 +22,8 @@ insert into public.profiles (id, full_name) values
   ('e1000000-0000-0000-0000-000000000001', 'مالك مطعم أ'),
   ('e2000000-0000-0000-0000-000000000002', 'مدير مطعم أ'),
   ('e3000000-0000-0000-0000-000000000003', 'موظف مطعم أ'),
-  ('e4000000-0000-0000-0000-000000000004', 'مالك مطعم ب');
+  ('e4000000-0000-0000-0000-000000000004', 'مالك مطعم ب')
+on conflict (id) do update set full_name = excluded.full_name;
 
 insert into public.cities (id, code, name_ar) values
   ('b1000000-0000-0000-0000-00000000000a', 'rls-city-a', 'مدينة أ'),

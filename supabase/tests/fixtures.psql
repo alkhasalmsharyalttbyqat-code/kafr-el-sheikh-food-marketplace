@@ -7,10 +7,12 @@ values
   ('22222222-2222-2222-2222-222222222222', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'owner@example.test', now(), now()),
   ('33333333-3333-3333-3333-333333333333', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'other@example.test', now(), now());
 
+-- handle_new_user already created the row; keep the fixture names.
 insert into public.profiles (id, full_name) values
   ('11111111-1111-1111-1111-111111111111', 'عميل اختبار'),
   ('22222222-2222-2222-2222-222222222222', 'صاحب مطعم'),
-  ('33333333-3333-3333-3333-333333333333', 'عميل آخر');
+  ('33333333-3333-3333-3333-333333333333', 'عميل آخر')
+on conflict (id) do update set full_name = excluded.full_name;
 
 insert into public.cities (id, code, name_ar) values
   ('aaaaaaaa-0000-0000-0000-00000000000a', 'test-city-a', 'مدينة الاختبار أ'),

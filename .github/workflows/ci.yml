@@ -84,3 +84,28 @@ jobs:
         run: |
           supabase gen types typescript --local > /tmp/database.types.ts
           diff -u packages/db-types/src/database.types.ts /tmp/database.types.ts
+
+      - uses: pnpm/action-setup@v4
+        if: steps.migrations.outputs.run == 'true'
+        with:
+          version: 9.15.9
+
+      - uses: actions/setup-node@v4
+        if: steps.migrations.outputs.run == 'true'
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        if: steps.migrations.outputs.run == 'true'
+        run: pnpm install --frozen-lockfile
+
+      # Real signup -> email confirmation -> login -> RLS checks against GoTrue.
+      - name: Authentication end-to-end (live stack)
+        if: steps.migrations.outputs.run == 'true'
+        run: |
+          eval "$(supabase status -o env | grep -E '^(API_URL|ANON_KEY|MAILPIT_URL)=')"
+          SUPABASE_E2E_URL="$API_URL" \
+          SUPABASE_E2E_ANON_KEY="$ANON_KEY" \
+          MAILPIT_E2E_URL="$MAILPIT_URL" \
+            pnpm --filter @kfs/auth exec vitest run test/integration

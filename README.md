@@ -124,6 +124,49 @@ and would refuse the current `config.toml`).
 | `110_helpers` | authorization helpers |
 | `111_rls_coverage` | no table without RLS, no grant without a policy |
 
+## Authentication (P3)
+
+**Model:** email + password with mandatory email confirmation, 8-character
+minimum, Arabic transactional templates and TOTP MFA for administrators. No SMS,
+no OAuth, no paid provider; locally the mail lands in Inbucket
+(`http://127.0.0.1:54324`).
+
+**Roles come from the database, never from the client.**
+
+- `handle_new_user()` (trigger on `auth.users`) creates the profile and assigns
+  `customer`. `raw_user_meta_data.role` is ignored, and `@kfs/auth` strips
+  privileged keys from signup metadata before sending it.
+- Restaurant ownership is granted only by city administration after reviewing a
+  `restaurant_applications` row (`admin_review_restaurant_application`).
+- Team roles come from single-use, email-bound, expiring invites
+  (`accept_restaurant_invite`).
+- Platform roles are granted by a super admin only (`admin_grant_role`).
+- Blocking (`admin_set_blocked`) sets `profiles.is_blocked` and bans the auth
+  user; `app.uid()` then returns NULL, so RLS denies everything.
+
+**Surfaces stay separate:** the customer app never renders admin or restaurant
+tooling (`canOpenAdminConsole`, `canOpenRestaurantPortal` in `@kfs/auth`), the
+restaurant portal signs up owners who submit a join request, and the admin
+console reviews those requests.
+
+```ts
+import { createAuthService, createWebSessionStore } from '@kfs/auth';
+import { createSupabaseAuthGateway } from '@kfs/auth/supabase';
+
+const auth = createAuthService({
+  gateway: createSupabaseAuthGateway(supabase),
+  store: createWebSessionStore(sessionStorage),
+});
+```
+
+| Test suite | Covers |
+|---|---|
+| `200_auth_signup` | profile + customer role on signup, metadata cannot escalate |
+| `201_restaurant_applications` | submit, isolation, approve, owner grant, immutability |
+| `202_invites` | single use, expiry, email binding, anonymous denial |
+| `203_roles_and_block` | role grants, city scope, blocking/unblocking |
+| `packages/auth/test` | validation, error mapping, sessions, roles, service flows |
+
 ## Architecture decisions already fixed
 
 - Expo + React Native + TypeScript (customer app), React + Vite + TypeScript (console)

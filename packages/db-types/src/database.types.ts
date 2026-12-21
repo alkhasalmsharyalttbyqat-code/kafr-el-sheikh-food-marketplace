@@ -591,6 +591,44 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"restaurant_applications": {
+                  Row: {
+                    "address_text": string,"applicant_id": string,"city_id": string,"created_at": string,"decided_at": string | null,"decided_by": string | null,"decision_note": string | null,"description_ar": string | null,"id": string,"phone": string,"restaurant_id": string | null,"restaurant_name_ar": string,"status": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "address_text": string,"applicant_id": string,"city_id": string,"created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"decision_note"?: string | null,"description_ar"?: string | null,"id"?: string,"phone": string,"restaurant_id"?: string | null,"restaurant_name_ar": string,"status"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "address_text"?: string,"applicant_id"?: string,"city_id"?: string,"created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"decision_note"?: string | null,"description_ar"?: string | null,"id"?: string,"phone"?: string,"restaurant_id"?: string | null,"restaurant_name_ar"?: string,"status"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "restaurant_applications_applicant_id_fkey"
+      columns: ["applicant_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "restaurant_applications_city_id_fkey"
+      columns: ["city_id"]
+isOneToOne: false
+      referencedRelation: "cities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "restaurant_applications_decided_by_fkey"
+      columns: ["decided_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "restaurant_applications_restaurant_id_fkey"
+      columns: ["restaurant_id"]
+isOneToOne: false
+      referencedRelation: "restaurants"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"restaurant_delivery_zones": {
                   Row: {
                     "created_at": string,"delivery_fee_piastres": number,"eta_minutes": number,"min_order_piastres": number,"restaurant_id": string,"updated_at": string,"zone_id": string
@@ -781,7 +819,22 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "tg_actor_profile_id":
+            "accept_restaurant_invite":
+{ Args: { "p_token": string }; Returns: Json
+                           },
+"admin_grant_role":
+{ Args: { "p_city": string,"p_role": string,"p_user": string }; Returns: Json
+                           },
+"admin_review_restaurant_application":
+{ Args: { "p_application": string,"p_approve": boolean,"p_note"?: string }; Returns: Json
+                           },
+"admin_set_blocked":
+{ Args: { "p_blocked": boolean,"p_user": string }; Returns: Json
+                           },
+"submit_restaurant_application":
+{ Args: { "p_payload": Json }; Returns: Json
+                           },
+"tg_actor_profile_id":
 { Args: Record<PropertyKey, never>; Returns: string
                            }
           }

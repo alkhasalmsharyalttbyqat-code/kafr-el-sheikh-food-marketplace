@@ -73,7 +73,8 @@ select is((select count(*) from u), 1::bigint, 'super admin may change global se
 
 with u as (
   insert into public.user_platform_roles (user_id, role, city_id)
-  values ('c2000000-0000-0000-0000-000000000002', 'customer', null) returning 1
+  values ('c2000000-0000-0000-0000-000000000002', 'admin',
+          'b2000000-0000-0000-0000-00000000000b') returning 1
 )
 select is((select count(*) from u), 1::bigint, 'super admin may grant platform roles');
 
