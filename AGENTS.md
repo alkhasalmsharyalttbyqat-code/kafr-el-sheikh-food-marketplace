@@ -7,10 +7,12 @@ Repository memory for future sessions. Keep it short and factual.
 - `pnpm verify` — guard + format + lint + typecheck + unit tests + build (must be green before a commit)
 - `pnpm db:reset && pnpm db:test` — re-apply migrations and run the pgTAP suite (needs Docker)
 - `pnpm db:types` — regenerate `packages/db-types` after any schema change; CI diffs it
+- `pnpm --filter @kfs/web dev` — merchant dashboard on :5173 (needs `apps/web/.env.local`)
 
 ## Layout
 
-- `apps/` — customer (Expo RN), restaurant and admin consoles (React + Vite); empty until P6–P8
+- `apps/web` — restaurant dashboard (React + Vite); `apps/mobile` (Expo RN) is still P8
+- `packages/orders` — merchant board logic: realtime merge, actions, error mapping, gateway
 - `packages/shared` — money (piastres), order state machine, validation, Arabic i18n
 - `packages/design-tokens` — `tokens.json` → CSS variables + typed RN theme
 - `packages/db-types` — generated `Database` types (do not edit by hand)
@@ -52,6 +54,25 @@ Repository memory for future sessions. Keep it short and factual.
   zero rows and the assertion passes for the wrong reason.
 - `plan(n)` must match the number of assertions exactly; pgTAP reports a mismatch
   as two extra failed tests, not as a plan error only.
+
+## P6 dashboard
+
+- `apps/web` never writes an order directly. Kitchen steps go through
+  `update_order_status`, withdrawals through `cancel_order`; there is no `UPDATE`
+  path and no service-role key in the bundle (only `VITE_*` anon values).
+- Realtime rows are merged by `mergeOrder`: strictly newer `updated_at` wins,
+  equal instants with different content trigger one re-read instead of a guess,
+  and an event without `order_items(count)` keeps the count already on screen.
+- `updated_at` comparison goes through `parseInstant`; Postgres trims trailing
+  zeros, so `2026-12-23T10:00:00+00:00` and `...00.100000+00:00` do not sort as
+  strings. Never compare order timestamps with `<` on the raw value.
+- The board re-subscribes with jittered exponential backoff (`nextBackoffMs`) and
+  re-reads once on recovery; that read is what closes the gap of missed events.
+  Do not "fix" a missed event by trusting the socket to replay it.
+- `order_contact` is the only merchant read of customer data: one order, staff of
+  that restaurant or the city admin. Do not widen it to a list.
+- UI tests run in jsdom (`apps/web/src/test`); they inject a fake service and a
+  fake channel, so no network or Supabase instance is needed.
 
 ## Environment quirks
 

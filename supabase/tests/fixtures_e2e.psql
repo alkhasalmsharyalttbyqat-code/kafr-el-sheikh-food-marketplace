@@ -1,0 +1,78 @@
+-- Live-stack fixtures for the P6 dashboard E2E (apps/web/src/test/integration).
+-- Applied with psql, outside pgTAP, so it survives the test run. Idempotent.
+begin;
+
+-- GoTrue scans the token columns into plain strings, so they must be '' and not null.
+insert into auth.users (id, instance_id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at, raw_app_meta_data, raw_user_meta_data,
+                        confirmation_token, recovery_token, email_change, email_change_token_new,
+                        email_change_token_current, phone_change, phone_change_token, reauthentication_token)
+values
+  ('e1000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'owner@kfs.test', crypt('Passw0rd!123', gen_salt('bf')), now(), now(), now(), '{"provider":"email","providers":["email"]}', '{"full_name":"مالك المطعم"}', '', '', '', '', '', '', '', ''),
+  ('c1000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'customer@kfs.test', crypt('Passw0rd!123', gen_salt('bf')), now(), now(), now(), '{"provider":"email","providers":["email"]}', '{"full_name":"عميل تجريبي"}', '', '', '', '', '', '', '', '')
+on conflict (id) do nothing;
+
+update auth.users
+set confirmation_token = '', recovery_token = '', email_change = '',
+    email_change_token_new = '', email_change_token_current = '',
+    phone_change = '', phone_change_token = '', reauthentication_token = ''
+where id in ('e1000000-0000-0000-0000-0000000000a1', 'c1000000-0000-0000-0000-0000000000b1');
+
+update public.profiles set full_name = 'مالك المطعم' where id = 'e1000000-0000-0000-0000-0000000000a1';
+update public.profiles set full_name = 'عميل تجريبي', phone = '+201000000099'
+where id = 'c1000000-0000-0000-0000-0000000000b1';
+
+insert into public.cities (id, code, name_ar)
+values ('b1000000-0000-0000-0000-0000000000c1', 'kfs', 'كفر الشيخ')
+on conflict (id) do nothing;
+
+insert into public.coverage_zones (id, city_id, name_ar, delivery_fee_piastres)
+values ('d1000000-0000-0000-0000-0000000000d1', 'b1000000-0000-0000-0000-0000000000c1', 'وسط المدينة', 1500)
+on conflict (id) do nothing;
+
+insert into public.restaurants (id, city_id, name_ar, slug, status, is_accepting_orders, phone, address_text)
+values ('f1000000-0000-0000-0000-0000000000e1', 'b1000000-0000-0000-0000-0000000000c1', 'مطعم البركة', 'el-baraka', 'active', true, '+20470000000', 'شارع الجيش')
+on conflict (id) do nothing;
+
+insert into public.restaurant_delivery_zones (restaurant_id, zone_id, delivery_fee_piastres, min_order_piastres, eta_minutes)
+values ('f1000000-0000-0000-0000-0000000000e1', 'd1000000-0000-0000-0000-0000000000d1', 1500, 5000, 40)
+on conflict do nothing;
+
+insert into public.restaurant_members (id, restaurant_id, user_id, role)
+values ('d1000000-0000-0000-0000-0000000000d2', 'f1000000-0000-0000-0000-0000000000e1', 'e1000000-0000-0000-0000-0000000000a1', 'owner')
+on conflict do nothing;
+
+insert into public.menu_categories (id, restaurant_id, name_ar)
+values ('a1000000-0000-0000-0000-0000000000f1', 'f1000000-0000-0000-0000-0000000000e1', 'الأطباق الرئيسية')
+on conflict (id) do nothing;
+
+insert into public.menu_items (id, restaurant_id, category_id, name_ar, price_piastres)
+values
+  ('a2000000-0000-0000-0000-0000000000f2', 'f1000000-0000-0000-0000-0000000000e1', 'a1000000-0000-0000-0000-0000000000f1', 'كشري وسط', 4000),
+  ('a2000000-0000-0000-0000-0000000000f3', 'f1000000-0000-0000-0000-0000000000e1', 'a1000000-0000-0000-0000-0000000000f1', 'حمام محشي', 9500)
+on conflict (id) do nothing;
+
+insert into public.addresses (id, user_id, city_id, zone_id, label, address_text, is_default)
+values ('a3000000-0000-0000-0000-0000000000f4', 'c1000000-0000-0000-0000-0000000000b1', 'b1000000-0000-0000-0000-0000000000c1', 'd1000000-0000-0000-0000-0000000000d1', 'المنزل', 'شارع الجيش، بجوار المسجد', true)
+on conflict (id) do nothing;
+
+-- One order, placed through the real RPC as the customer.
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"c1000000-0000-0000-0000-0000000000b1","role":"authenticated"}';
+
+select public.place_order(
+  jsonb_build_object(
+    'restaurant_id', 'f1000000-0000-0000-0000-0000000000e1',
+    'zone_id', 'd1000000-0000-0000-0000-0000000000d1',
+    'address_id', 'a3000000-0000-0000-0000-0000000000f4',
+    'customer_note', 'بدون شطة من فضلك',
+    'items', jsonb_build_array(
+      jsonb_build_object('menu_item_id', 'a2000000-0000-0000-0000-0000000000f2', 'quantity', 2, 'option_choice_ids', '[]'::jsonb),
+      jsonb_build_object('menu_item_id', 'a2000000-0000-0000-0000-0000000000f3', 'quantity', 1, 'option_choice_ids', '[]'::jsonb)
+    )
+  ),
+  'seed-e2e-order-0001'
+) as placed \gset
+
+reset role;
+set local request.jwt.claims = '';
+commit;

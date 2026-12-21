@@ -109,3 +109,13 @@ jobs:
           SUPABASE_E2E_ANON_KEY="$ANON_KEY" \
           MAILPIT_E2E_URL="$MAILPIT_URL" \
             pnpm --filter @kfs/auth exec vitest run test/integration
+
+      # Real sign-in -> RLS reads -> RPC writes -> Realtime delivery, on the dashboard layer.
+      - name: Restaurant dashboard end-to-end (live stack)
+        if: steps.migrations.outputs.run == 'true'
+        run: |
+          eval "$(supabase status -o env | grep -E '^(API_URL|ANON_KEY|DB_URL)=')"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/fixtures_e2e.psql
+          SUPABASE_E2E_URL="$API_URL" \
+          SUPABASE_E2E_ANON_KEY="$ANON_KEY" \
+            pnpm --filter @kfs/web exec vitest run src/test/integration
