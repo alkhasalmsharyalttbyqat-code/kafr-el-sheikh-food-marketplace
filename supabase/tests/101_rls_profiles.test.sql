@@ -34,8 +34,9 @@ select throws_ok($q$
   values ('c1000000-0000-0000-0000-000000000001', 'super_admin', null)
 $q$, '42501', null, 'customer cannot grant themselves a platform role');
 
-select is((select count(*) from public.user_platform_roles), 0::bigint,
-  'customer holds no platform roles');
+select is((select count(*) from public.user_platform_roles
+            where role = 'customer'), 1::bigint,
+  'customer holds exactly the customer role');
 
 reset role;
 set local request.jwt.claims = '';
@@ -50,8 +51,8 @@ select is((select count(*) from public.profiles
 select is((select count(*) from public.profiles
             where id = 'e4000000-0000-0000-0000-000000000004'), 0::bigint,
   'city admin cannot see users from another city');
-select is((select count(*) from public.user_platform_roles), 1::bigint,
-  'city admin sees only their own role row');
+select is((select count(*) from public.user_platform_roles), 2::bigint,
+  'city admin sees only their own role rows');
 
 reset role;
 set local request.jwt.claims = '';
@@ -61,7 +62,7 @@ set local request.jwt.claims = '{"sub":"50000000-0000-0000-0000-000000000001","r
 
 select is((select count(*) from public.profiles), 9::bigint,
   'super admin sees every profile');
-select is((select count(*) from public.user_platform_roles), 3::bigint,
+select is((select count(*) from public.user_platform_roles), 12::bigint,
   'super admin sees every platform role');
 
 reset role;

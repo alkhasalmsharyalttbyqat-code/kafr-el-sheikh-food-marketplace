@@ -46,3 +46,17 @@ Repository memory for future sessions. Keep it short and factual.
 - RLS tests switch role with `set local role authenticated` + `set local request.jwt.claims`;
   reset both (`reset role; set local request.jwt.claims = '';`) before the next block.
 - Test helpers: `supabase/tests/fixtures_rls.psql` (two cities, two restaurants, five roles).
+
+## P3 authentication
+
+- Signup roles are assigned by `public.handle_new_user()`; never read a role from
+  JWT metadata or from client payloads. `sanitizeSignupMetadata` drops them anyway.
+- Every authenticated policy path goes through `app.uid()`, which returns NULL for
+  blocked accounts. Never use `auth.uid()` in new policies.
+- Restaurant onboarding = application + admin approval. Do not create restaurants
+  or memberships from the client.
+- Invites store only `token_hash`; acceptance checks email, expiry and single use.
+- Client code must use `@kfs/auth` (validation, Arabic errors, session storage)
+  instead of calling `supabase.auth` directly.
+- RLS tests must keep using `set local role` + `request.jwt.claims`; never the
+  service-role key.

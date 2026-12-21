@@ -40,16 +40,50 @@ file_size_limit = "5MiB"
 [auth]
 enabled = true
 site_url = "http://localhost:3000"
-additional_redirect_urls = ["http://localhost:3000"]
+additional_redirect_urls = ["http://localhost:3000", "http://localhost:5173"]
 jwt_expiry = 3600
 enable_signup = true
 enable_anonymous_sign_ins = false
+# Section 9.3: at least 8 characters. Leaked-password protection is enabled on
+# hosted Supabase (free); local development only enforces the length.
+minimum_password_length = 8
 
 [auth.email]
 enable_signup = true
 double_confirm_changes = true
-enable_confirmations = false
-secure_password_change = false
+enable_confirmations = true
+secure_password_change = true
+
+# Arabic templates, no external assets (free SMTP / Inbucket locally).
+[auth.email.template.confirmation]
+subject = "تأكيد بريدك الإلكتروني — كفر الشيخ"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.recovery]
+subject = "استعادة كلمة المرور — كفر الشيخ"
+content_path = "./supabase/templates/recovery.html"
+
+[auth.email.template.invite]
+subject = "دعوة للانضمام — كفر الشيخ"
+content_path = "./supabase/templates/invite.html"
+
+[auth.email.template.email_change]
+subject = "تأكيد تغيير البريد — كفر الشيخ"
+content_path = "./supabase/templates/email_change.html"
+
+# TOTP is free and is mandatory for administrators in the portal (section 9.3).
+[auth.mfa]
+max_enrolled_factors = 10
+
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+
+[auth.rate_limit]
+email_sent = 30
+sign_in_sign_ups = 30
+token_refresh = 150
+token_verifications = 30
 
 # SMS stays disabled until P10 and only with explicit owner approval.
 [auth.sms]
