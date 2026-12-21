@@ -47,6 +47,45 @@ pnpm verify           # guard + format + lint + typecheck + test + build
 | `pnpm format:check` | Prettier check |
 | `pnpm guard:paid-keys` | Blocks paid-provider keys and `service_role` leaks |
 | `pnpm verify` | Everything CI runs |
+| `pnpm db:start` | Start the local Supabase stack (Docker) |
+| `pnpm db:reset` | Re-apply every migration + seed from scratch |
+| `pnpm db:test` | Run the pgTAP suite |
+| `pnpm db:types` | Regenerate `packages/db-types` from the local schema |
+
+## Database (P1)
+
+The schema lives in `supabase/migrations` (forward-only) and is covered by 72
+pgTAP assertions in `supabase/tests`.
+
+```bash
+pnpm db:start     # first run pulls the Supabase images
+pnpm db:reset     # migrations + seed, from an empty database
+pnpm db:test      # constraints, money, city isolation, append-only, RLS baseline
+pnpm db:types     # refresh packages/db-types/src/database.types.ts
+```
+
+| Area | Tables |
+|---|---|
+| Geography | `cities`, `coverage_zones`, `addresses` |
+| Identity | `profiles`, `user_platform_roles`, `restaurant_members`, `restaurant_invites` |
+| Catalog | `restaurants`, `restaurant_hours`, `restaurant_delivery_zones`, `menu_categories`, `menu_items`, `option_groups`, `option_choices` |
+| Orders | `orders`, `order_items`, `order_item_options`, `order_status_history` |
+| Promotion | `coupons`, `promotions`, `coupon_redemptions` |
+| Engagement | `favorites`, `device_tokens`, `notifications` |
+| Platform | `outbox_events`, `audit_log`, `settings` |
+| Privacy | `order_location_shares`, `driver_location_shares`, `consent_log`, `usage_snapshots` |
+
+Rules the database enforces itself:
+
+- money is `bigint` piastres, `total = subtotal + delivery_fee - discount`
+- order money and ownership columns are immutable after insert
+- every operational row is scoped to one `city_id`; cross-city links are rejected by triggers
+- `order_status_history`, `audit_log` and `consent_log` are append-only
+- addresses never store coordinates; exact locations live only in `order_location_shares` with an expiry
+- every table has RLS enabled (deny-by-default); policies and GRANT/REVOKE land in P2
+
+The Supabase CLI is pinned to `2.122.1` everywhere (CLI 3.x renamed `[inbucket]`
+and would refuse the current `config.toml`).
 
 ## Architecture decisions already fixed
 

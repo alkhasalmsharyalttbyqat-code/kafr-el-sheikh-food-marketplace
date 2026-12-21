@@ -11,7 +11,16 @@ import { join, relative, extname } from 'node:path';
 
 const ROOT = process.cwd();
 
-const SKIP_DIRS = new Set(['.git', 'node_modules', 'dist', 'coverage', '.turbo', '.expo', 'docs']);
+const SKIP_DIRS = new Set([
+  '.git',
+  'node_modules',
+  'dist',
+  'coverage',
+  '.turbo',
+  '.expo',
+  '.temp',
+  'docs',
+]);
 const SKIP_FILES = new Set(['scripts/guard-paid-keys.mjs', 'pnpm-lock.yaml']);
 const TEXT_EXT = new Set([
   '.ts',

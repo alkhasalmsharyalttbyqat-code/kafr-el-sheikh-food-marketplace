@@ -70,10 +70,17 @@ jobs:
       - uses: supabase/setup-cli@v1
         if: steps.migrations.outputs.run == 'true'
         with:
-          version: latest
+          version: 2.122.1
 
       - name: Start local stack and run pgTAP
         if: steps.migrations.outputs.run == 'true'
         run: |
           supabase start
+          supabase db reset
           supabase test db
+
+      - name: Generated types match the migrations
+        if: steps.migrations.outputs.run == 'true'
+        run: |
+          supabase gen types typescript --local > /tmp/database.types.ts
+          diff -u packages/db-types/src/database.types.ts /tmp/database.types.ts

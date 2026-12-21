@@ -4,3 +4,4 @@ pnpm-lock.yaml
 **/.turbo/**
 **/*.md
 supabase/**/*.sql
+packages/db-types/src/database.types.ts
