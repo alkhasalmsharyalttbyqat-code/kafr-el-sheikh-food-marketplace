@@ -16,7 +16,7 @@
   ],
   "scripts": {
     "build": "tsx src/build.ts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsx src/build.ts && tsc --noEmit",
     "test": "vitest run"
   },
   "devDependencies": {
