@@ -45,7 +45,14 @@ select is((select count(*) from public.order_location_shares), 2::bigint,
 reset role;
 set local request.jwt.claims = '';
 
--- Closing the order revokes the share immediately.
+-- Closing the order revokes the share immediately. P5 added the transition
+-- matrix, so the order walks the legal path instead of jumping to delivered.
+update public.orders set status = 'confirmed'
+where id = 'ee000000-0000-0000-0000-000000000001';
+update public.orders set status = 'preparing'
+where id = 'ee000000-0000-0000-0000-000000000001';
+update public.orders set status = 'out_for_delivery'
+where id = 'ee000000-0000-0000-0000-000000000001';
 update public.orders set status = 'delivered'
 where id = 'ee000000-0000-0000-0000-000000000001';
 
