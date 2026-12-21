@@ -72,7 +72,7 @@ suite('merchant dashboard against the live stack', () => {
     });
     if (error !== null) throw new Error(`place_order failed: ${error.message}`);
     placedOrderId = String((data as { order_id: string }).order_id);
-  });
+  }, 30_000);
 
   afterAll(async () => {
     await Promise.all(clients.map(async (client) => client.removeAllChannels()));
@@ -133,8 +133,13 @@ suite('merchant dashboard against the live stack', () => {
     const orders = owner as unknown as SupabaseOrdersLike;
     const service = await serviceFor(owner);
 
+    let markSubscribed = () => undefined as void;
+    const subscribed = new Promise<void>((resolve) => {
+      markSubscribed = resolve;
+    });
+
     const received = new Promise<MerchantOrder>((resolve, reject) => {
-      const timeout = setTimeout(() => reject(new Error('no realtime event within 10s')), 10_000);
+      const timeout = setTimeout(() => reject(new Error('no realtime event within 15s')), 15_000);
       const subscription = subscribeToBoard(orders, {
         restaurantId: RESTAURANT_ID,
         channelName: `e2e-orders-${Date.now()}`,
@@ -146,6 +151,10 @@ suite('merchant dashboard against the live stack', () => {
             resolve(event);
           },
           onStatus: (status) => {
+            if (status === 'SUBSCRIBED') {
+              markSubscribed();
+              return;
+            }
             if (status !== 'CHANNEL_ERROR' && status !== 'TIMED_OUT') return;
             clearTimeout(timeout);
             reject(new Error(`channel failed: ${status}`));
@@ -154,7 +163,8 @@ suite('merchant dashboard against the live stack', () => {
       });
     });
 
-    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    // Wait for the socket itself, not for a guessed delay: CI is slower than a laptop.
+    await subscribed;
 
     const changed = await service.changeStatus({ orderId: placedOrderId, status: 'confirmed' });
     expect(changed.ok).toBe(true);
@@ -167,7 +177,7 @@ suite('merchant dashboard against the live stack', () => {
     expect(event.status).toBe('confirmed');
     // A realtime row carries no line count; the board re-reads to fill it in.
     expect(event.itemCount).toBe(0);
-  });
+  }, 30_000);
 
   it('refuses a repeated confirm and a jump straight to delivered', async () => {
     const service = await serviceFor(await signIn(OWNER));
