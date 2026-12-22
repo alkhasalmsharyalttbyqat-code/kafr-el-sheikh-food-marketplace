@@ -5,7 +5,7 @@ select plan(35);
 
 -- ── City admin A works inside city A ────────────────────────────────────────
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"a1000000-0000-0000-0000-000000000001","role":"authenticated","aal":"aal1"}';
+set local request.jwt.claims = '{"sub":"a1000000-0000-0000-0000-000000000001","role":"authenticated","aal":"aal2"}';
 
 select is(
   (select public.admin_save_zone(

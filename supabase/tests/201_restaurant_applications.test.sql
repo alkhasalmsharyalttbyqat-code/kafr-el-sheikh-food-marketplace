@@ -78,7 +78,7 @@ where applicant_id = 'c1000000-0000-0000-0000-000000000001' and status = 'pendin
 \gset
 
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"a2000000-0000-0000-0000-000000000002","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"a2000000-0000-0000-0000-000000000002","role":"authenticated","aal":"aal2"}';
 select is((select count(*) from public.restaurant_applications), 0::bigint,
   'another city admin cannot see the application');
 select throws_ok(format($q$ select public.admin_review_restaurant_application(%L, true) $q$, :'app_id'),
@@ -94,7 +94,7 @@ reset role;
 set local request.jwt.claims = '';
 
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"a1000000-0000-0000-0000-000000000001","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"a1000000-0000-0000-0000-000000000001","role":"authenticated","aal":"aal2"}';
 
 select is((select count(*) from public.restaurant_applications where status = 'pending'), 1::bigint,
   'the city admin sees the pending application');

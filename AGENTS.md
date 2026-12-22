@@ -83,17 +83,25 @@ Repository memory for future sessions. Keep it short and factual.
   package has no runtime dependency on supabase-js.
 - Every console write is an RPC: `admin_save_zone`, `admin_set_zone_active`,
   `admin_save_coupon`, `admin_set_coupon_active`, `admin_set_city_active`,
-  `admin_set_setting`, `admin_approve_restaurant`, `admin_set_blocked`, plus
-  `update_order_status` for cancellations. No client `INSERT`/`UPDATE`.
+  `admin_set_setting`, `admin_approve_restaurant`,
+  `admin_review_restaurant_application`, `admin_grant_role`, `admin_set_blocked`,
+  plus `update_order_status`/`cancel_order` for cancellations. No client
+  `INSERT`/`UPDATE`.
 - Reads are city-scoped in the query *and* by RLS; a super admin passes
   `city_id = null` only where the RPC allows the whole platform.
-- The MFA gate: an admin with zero verified factors must enroll; an aal1 token
-  with a factor must challenge; only aal2 opens the console. The SQL side
-  (`app.require_admin`) refuses writes from an enrolled admin on aal1 with
-  `MFA_REQUIRED`, so the UI guard is not the only line of defence.
+- The MFA gate is strict and server-side: `app.admin_mfa_ok()` is true only for an
+  `aal2` token, so an administrator who never enrolled is refused exactly like one
+  on a stale `aal1` token. Enrolment goes through GoTrue's own factor endpoints,
+  which cannot write platform data, so there is no "first login" bypass. City RPCs
+  call `app.require_admin(city)`, platform RPCs `app.require_super_admin()`; both
+  raise `42501 MFA_REQUIRED`. The UI's step machine (`nextMfaStep`) mirrors the
+  rule but is not the control.
 - `apps/admin` (Vite, port 5174) is a pure presentation layer: `App` owns the
   boot → login → MFA → console stages, screens take `service` + `cityId`, and
-  `useAsync` wraps `AdminResult` into loading/error/ready.
+  `useAsync` wraps `AdminResult` into loading/error/ready. The client keeps its
+  session in `sessionStorage` (`adminAuthOptions`), not `localStorage` — see
+  ADR-0018; the CSP header is built but still has to be served at deploy time
+  (`docs/security-headers.md`).
 - Feature flags are an allow-list in `admin_set_setting`; adding a flag means a
   migration, a `FEATURE_FLAGS` entry and i18n keys. The console refuses paid
   providers by policy — the settings screen states it in Arabic.
@@ -102,9 +110,10 @@ Repository memory for future sessions. Keep it short and factual.
 - Console strings live under `admin.*` and `error.admin.*` in
   `packages/shared/src/i18n/ar.ts`; field errors are translation keys returned by
   `validation.ts` and translated by `Field`.
-- `admin_grant_role` and `admin_set_blocked` predate P7 and were redefined in the
-  P7 migration to call `app.admin_mfa_ok()`. Any new privileged RPC needs the same
-  gate; the console's role grant/block actions are super-admin only.
+- Any new privileged RPC must call `app.require_admin`/`app.require_super_admin`;
+  `supabase/tests/217_admin_mfa.test.sql` is the regression net that walks every
+  privileged entry point at `aal1` and expects `MFA_REQUIRED`. `admin_grant_role`
+  and `admin_set_blocked` are super-admin only.
 - `apps/admin/src/test/integration/admin.e2e.test.ts` runs against the live stack
   (CI step "Admin console end-to-end"). It enrolls a real TOTP factor from the
   secret GoTrue returns, computes RFC 6238 codes with `node:crypto`, and unenrolls

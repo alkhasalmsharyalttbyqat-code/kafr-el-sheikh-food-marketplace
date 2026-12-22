@@ -25,7 +25,9 @@ function originOf(url: string | undefined): string | null {
 
 /**
  * Strict, dependency-free CSP for the web surfaces (admin console and
- * restaurant portal). Sessions live in memory, so no storage origin is needed.
+ * restaurant portal). `script-src 'self'` is what keeps injected script out of
+ * the page; the session lives in sessionStorage, which CSP does not govern, so
+ * this header is a mitigation and not a substitute for it (ADR-0018).
  */
 export function buildCspHeader(options: CspOptions = {}): string {
   const connect = new Set<string>(["'self'"]);

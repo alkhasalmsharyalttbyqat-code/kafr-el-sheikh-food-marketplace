@@ -74,7 +74,7 @@ set local request.jwt.claims = '';
 
 -- ── Administrators: city scope only ─────────────────────────────────────────
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"a1000000-0000-0000-0000-000000000001","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"a1000000-0000-0000-0000-000000000001","role":"authenticated","aal":"aal2"}';
 select is(
   public.order_contact('ee000000-0000-0000-0000-000000000001') ->> 'phone',
   '+201000000001', 'the city administrator can call the customer');
@@ -82,7 +82,7 @@ reset role;
 set local request.jwt.claims = '';
 
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"a2000000-0000-0000-0000-000000000002","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"a2000000-0000-0000-0000-000000000002","role":"authenticated","aal":"aal2"}';
 select throws_ok(
   $q$ select public.order_contact('ee000000-0000-0000-0000-000000000001') $q$,
   '42501', 'FORBIDDEN', 'an administrator of another city cannot');

@@ -25,7 +25,7 @@ values ('f1000000-0000-0000-0000-000000000001',
         'ae000000-0000-0000-0000-000000000002', 'صنف داخل فئة مخفية', 900);
 
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"a2000000-0000-0000-0000-000000000002","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"a2000000-0000-0000-0000-000000000002","role":"authenticated","aal":"aal2"}';
 
 select public.admin_approve_restaurant('f2000000-0000-0000-0000-000000000002', false, 'إيقاف للاختبار');
 

@@ -113,7 +113,7 @@ reset role;
 set local request.jwt.claims = '';
 
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"a1000000-0000-0000-0000-000000000001","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"a1000000-0000-0000-0000-000000000001","role":"authenticated","aal":"aal2"}';
 select is(
   public.cancel_order((select id from public.orders where idempotency_key = 'idem-214-0001'),
                       'شكوى العميل') ->> 'status',
