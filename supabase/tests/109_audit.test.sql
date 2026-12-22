@@ -4,7 +4,7 @@ begin;
 select plan(5);
 
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"a1000000-0000-0000-0000-000000000001","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"a1000000-0000-0000-0000-000000000001","role":"authenticated","aal":"aal2"}';
 
 with u as (
   update public.restaurants set name_ar = 'مطعم أ المعتمد'

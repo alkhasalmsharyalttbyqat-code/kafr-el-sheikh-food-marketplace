@@ -49,7 +49,7 @@ reset role;
 set local request.jwt.claims = '';
 
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"a1000000-0000-0000-0000-000000000001","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"a1000000-0000-0000-0000-000000000001","role":"authenticated","aal":"aal2"}';
 select is((select count(*) from storage.objects where bucket_id = 'private-docs'), 1::bigint,
   'city admin can read verification documents of their city');
 select throws_ok($q$

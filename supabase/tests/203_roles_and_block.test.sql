@@ -50,7 +50,7 @@ reset role;
 set local request.jwt.claims = '';
 
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"91000000-0000-0000-0000-000000000001","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"91000000-0000-0000-0000-000000000001","role":"authenticated","aal":"aal2"}';
 select is((select count(*) from public.orders), 1::bigint,
   'the freshly granted city admin sees their city orders');
 reset role;

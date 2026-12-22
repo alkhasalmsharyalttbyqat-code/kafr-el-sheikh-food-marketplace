@@ -57,19 +57,19 @@ reset role;
 set local request.jwt.claims = '';
 
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"a1000000-0000-0000-0000-000000000001","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"a1000000-0000-0000-0000-000000000001","role":"authenticated","aal":"aal2"}';
 select is((select count(*) from public.orders), 2::bigint, 'city admin sees only their city orders');
 reset role;
 set local request.jwt.claims = '';
 
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"a2000000-0000-0000-0000-000000000002","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"a2000000-0000-0000-0000-000000000002","role":"authenticated","aal":"aal2"}';
 select is((select count(*) from public.orders), 1::bigint, 'second city admin sees only their city order');
 reset role;
 set local request.jwt.claims = '';
 
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"50000000-0000-0000-0000-000000000001","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"50000000-0000-0000-0000-000000000001","role":"authenticated","aal":"aal2"}';
 select is((select count(*) from public.orders), 3::bigint, 'super admin sees every order');
 select is((select count(*) from public.order_items), 3::bigint, 'super admin sees every order item');
 

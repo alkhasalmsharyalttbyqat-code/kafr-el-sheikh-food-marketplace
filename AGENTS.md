@@ -96,6 +96,20 @@ Repository memory for future sessions. Keep it short and factual.
   call `app.require_admin(city)`, platform RPCs `app.require_super_admin()`; both
   raise `42501 MFA_REQUIRED`. The UI's step machine (`nextMfaStep`) mirrors the
   rule but is not the control.
+- Reads follow the same rule (ADR-0019): administrative SELECT branches use
+  `app.is_city_admin_mfa(city)` / `app.is_super_admin_mfa()`, while the merchant,
+  staff, customer and anonymous branches of those policies stay open. An `aal1`
+  token is a customer/staff token. `supabase/tests/218_admin_read_mfa.test.sql` is
+  the regression net; `100/101/102/103/105/107/109/203` use `aal2` claims wherever
+  they read administrative rows.
+- A `for all` policy is also a SELECT policy. When adding a write policy with an
+  administrative branch, write it as `insert`/`update`/`delete` and give SELECT its
+  own gated policy, or the write policy becomes an ungated read path.
+- Still open: the write branches of `coverage_zones`, `settings`,
+  `user_platform_roles`, `coupons`, `promotions`, `restaurants`,
+  `restaurant_applications` and `restaurant_members` answer to the role alone, so an
+  `aal1` administrator can write them directly through PostgREST. Closing that needs
+  grant revokes plus an RPC owner per table — see ADR-0019 "Still open".
 - `apps/admin` (Vite, port 5174) is a pure presentation layer: `App` owns the
   boot → login → MFA → console stages, screens take `service` + `cityId`, and
   `useAsync` wraps `AdminResult` into loading/error/ready. The client keeps its
