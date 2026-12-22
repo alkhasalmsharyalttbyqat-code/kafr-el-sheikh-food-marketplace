@@ -25,6 +25,7 @@ decision log.
 | [0017](./0017-admin-writes-are-rpcs-behind-mfa.md) | Admin writes are RPCs behind an MFA gate | Accepted |
 | [0018](./0018-admin-session-storage-and-csp.md) | The admin session lives in the tab, and CSP is a deployment duty | Accepted |
 | [0019](./0019-admin-reads-need-aal2.md) | Administrative reads need the second factor too | Accepted |
+| [0020](./0020-administrative-writes-need-rpcs.md) | Administrative writes go through RPCs, and the grants say so | Accepted |
 
 ## Adding a decision
 

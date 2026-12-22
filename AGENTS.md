@@ -105,11 +105,24 @@ Repository memory for future sessions. Keep it short and factual.
 - A `for all` policy is also a SELECT policy. When adding a write policy with an
   administrative branch, write it as `insert`/`update`/`delete` and give SELECT its
   own gated policy, or the write policy becomes an ungated read path.
-- Still open: the write branches of `coverage_zones`, `settings`,
-  `user_platform_roles`, `coupons`, `promotions`, `restaurants`,
-  `restaurant_applications` and `restaurant_members` answer to the role alone, so an
-  `aal1` administrator can write them directly through PostgREST. Closing that needs
-  grant revokes plus an RPC owner per table — see ADR-0019 "Still open".
+- Writes are RPCs at the grant level too (ADR-0020). `coverage_zones`, `settings`
+  and `user_platform_roles` have no client `INSERT`/`UPDATE`/`DELETE` at all;
+  `restaurants` has no `INSERT` and no `status` column grant. PostgREST answers
+  `42501` for an `aal2` admin as well, so never "fix" a failing admin write by
+  re-granting the table — add the capability to the owning RPC.
+- `coupons`, `promotions`, `restaurant_invites`, `restaurant_members`,
+  `restaurants` (profile columns) and `restaurant_applications` keep their grants
+  for the merchant/applicant branch only. Their policies must never carry an
+  administrative branch again; the admin goes through the RPC.
+- `UPDATE`/`DELETE` need the row to be visible under the SELECT policy; `INSERT`
+  does not. That asymmetry is why a read gate alone never closes a write path.
+- `admin_revoke_role` pairs with `admin_grant_role`: it refuses self-revocation,
+  the last `super_admin`, and the baseline `customer` role. Do not delete role rows
+  by hand — the grant is gone.
+- `supabase/tests/220_admin_write_hardening.test.sql` is the write-side regression
+  net (`aal1` and `aal2` refusals, RPC scope, audit rows, untouched merchant
+  paths); `apps/admin/src/test/integration/admin.e2e.test.ts` proves the same over
+  real PostgREST.
 - `apps/admin` (Vite, port 5174) is a pure presentation layer: `App` owns the
   boot → login → MFA → console stages, screens take `service` + `cityId`, and
   `useAsync` wraps `AdminResult` into loading/error/ready. The client keeps its

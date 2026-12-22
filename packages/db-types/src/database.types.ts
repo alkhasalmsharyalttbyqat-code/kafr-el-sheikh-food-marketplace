@@ -834,6 +834,9 @@ isOneToOne: false
 "admin_review_restaurant_application":
 { Args: { "p_application": string,"p_approve": boolean,"p_note"?: string }; Returns: Json
                            },
+"admin_revoke_role":
+{ Args: { "p_city"?: string,"p_role": string,"p_user": string }; Returns: Json
+                           },
 "admin_save_coupon":
 { Args: { "p_city": string,"p_code": string,"p_coupon": string,"p_ends_at"?: string,"p_is_active"?: boolean,"p_max_discount_piastres"?: number,"p_min_order_piastres"?: number,"p_starts_at"?: string,"p_type": string,"p_usage_limit_per_user"?: number,"p_usage_limit_total"?: number,"p_value": number }; Returns: Json
                            },

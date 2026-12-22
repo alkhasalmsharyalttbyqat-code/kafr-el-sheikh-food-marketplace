@@ -20,7 +20,10 @@ const anonKey = process.env.SUPABASE_E2E_ANON_KEY ?? '';
 const suite = url !== '' && anonKey !== '' ? describe : describe.skip;
 
 const ADMIN = { email: 'admin@kfs.test', password: 'Passw0rd!123' };
+const OWNER = { email: 'owner@kfs.test', password: 'Passw0rd!123' };
 const CITY_ID = 'b1000000-0000-0000-0000-0000000000c1';
+const RESTAURANT_ID = 'f1000000-0000-0000-0000-0000000000e1';
+const MENU_CATEGORY_ID = 'a1000000-0000-0000-0000-0000000000f1';
 
 const BASE32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
@@ -190,5 +193,119 @@ suite('admin console against the live stack', () => {
     if (identity.ok) return;
     expect(identity.code).toBe('forbidden');
     await customer.auth.signOut();
+  }, 30_000);
+
+  /**
+   * ADR-0020: an administrator writes through RPCs, never through the table. The
+   * second factor does not unlock the table either — the privilege is gone, so
+   * PostgREST answers 42501 before RLS is consulted.
+   */
+  it('refuses direct administrative writes over PostgREST even at aal2', async () => {
+    const zone = await client
+      .from('coverage_zones')
+      .insert({ city_id: CITY_ID, name_ar: 'منطقة مباشرة', delivery_fee_piastres: 100 })
+      .select('id');
+    expect(zone.error?.code).toBe('42501');
+
+    const setting = await client
+      .from('settings')
+      .update({ value: false })
+      .eq('key', 'orders.coupon_enabled');
+    expect(setting.error?.code).toBe('42501');
+
+    const role = await client
+      .from('user_platform_roles')
+      .insert({ user_id: adminId, role: 'super_admin', city_id: null })
+      .select('user_id');
+    expect(role.error?.code).toBe('42501');
+
+    const restaurant = await client
+      .from('restaurants')
+      .insert({ city_id: CITY_ID, name_ar: 'مطعم مباشر', slug: `direct-${Date.now()}` })
+      .select('id');
+    expect(restaurant.error?.code).toBe('42501');
+
+    const status = await client
+      .from('restaurants')
+      .update({ status: 'suspended' })
+      .eq('id', RESTAURANT_ID)
+      .select('id');
+    expect(status.error?.code).toBe('42501');
+
+    const membership = await client
+      .from('restaurant_members')
+      .insert({ restaurant_id: RESTAURANT_ID, user_id: adminId, role: 'owner' })
+      .select('id');
+    expect(membership.error?.code).toBe('42501');
+
+    const coupon = await client
+      .from('coupons')
+      .insert({
+        city_id: CITY_ID,
+        restaurant_id: null,
+        code: 'CITYWIDE',
+        type: 'fixed',
+        value: 500,
+      })
+      .select('id');
+    expect(coupon.error?.code).toBe('42501');
+  }, 30_000);
+
+  it('refuses the same direct writes with an aal1 token', async () => {
+    const aal1 = newClient();
+    await signIn(aal1);
+    const status = await authServiceFor(aal1).mfaStatus();
+    expect(status.ok).toBe(true);
+    if (!status.ok) return;
+    expect(status.data.currentLevel).toBe('aal1');
+
+    const zone = await aal1
+      .from('coverage_zones')
+      .insert({ city_id: CITY_ID, name_ar: 'منطقة بلا عامل ثان', delivery_fee_piastres: 100 })
+      .select('id');
+    expect(zone.error?.code).toBe('42501');
+
+    const role = await aal1
+      .from('user_platform_roles')
+      .insert({ user_id: adminId, role: 'super_admin', city_id: null })
+      .select('user_id');
+    expect(role.error?.code).toBe('42501');
+
+    const rpc = await aal1.rpc('admin_save_zone', {
+      p_zone: null,
+      p_city: CITY_ID,
+      p_name_ar: 'منطقة بلا عامل ثان',
+      p_fee_piastres: 1000,
+      p_min_order_piastres: 0,
+      p_eta_min_minutes: 10,
+      p_eta_max_minutes: 20,
+      p_is_active: true,
+      p_boundary_geojson: null,
+    });
+    expect(rpc.error?.code).toBe('42501');
+    expect(rpc.error?.message).toBe('MFA_REQUIRED');
+
+    await aal1.auth.signOut();
+  }, 60_000);
+
+  it('keeps the merchant write path open over PostgREST', async () => {
+    const owner = newClient();
+    const { error } = await owner.auth.signInWithPassword(OWNER);
+    expect(error).toBeNull();
+
+    const item = await owner
+      .from('menu_items')
+      .insert({
+        restaurant_id: RESTAURANT_ID,
+        category_id: MENU_CATEGORY_ID,
+        name_ar: `طبق ${Date.now()}`,
+        price_piastres: 2500,
+      })
+      .select('id')
+      .single();
+    expect(item.error).toBeNull();
+    expect(typeof item.data?.id).toBe('string');
+
+    await owner.auth.signOut();
   }, 30_000);
 });
