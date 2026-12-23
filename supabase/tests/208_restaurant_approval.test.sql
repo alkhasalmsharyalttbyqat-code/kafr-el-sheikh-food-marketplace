@@ -4,7 +4,7 @@ begin;
 select plan(11);
 
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"a1000000-0000-0000-0000-000000000001","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"a1000000-0000-0000-0000-000000000001","role":"authenticated","aal":"aal2"}';
 
 select is(
   (select public.admin_approve_restaurant('f3000000-0000-0000-0000-000000000003', true, 'مستوفية') ->> 'status'),
@@ -28,7 +28,7 @@ select is(
   (select is_accepting_orders from public.restaurants where id = 'f1000000-0000-0000-0000-000000000001'),
   false, 'suspension closes the shop for orders');
 
-set local request.jwt.claims = '{"sub":"a2000000-0000-0000-0000-000000000002","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"a2000000-0000-0000-0000-000000000002","role":"authenticated","aal":"aal2"}';
 
 select throws_ok($q$
   select public.admin_approve_restaurant('f1000000-0000-0000-0000-000000000001', true, null)

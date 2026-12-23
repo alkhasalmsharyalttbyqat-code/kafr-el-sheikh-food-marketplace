@@ -26,6 +26,12 @@ function createGateway(overrides: Partial<AuthGateway> = {}): AuthGateway {
     challengeTotp: vi.fn().mockResolvedValue({ challengeId: 'ch1' }),
     verifyTotp: vi.fn().mockResolvedValue(undefined),
     unenrollTotp: vi.fn().mockResolvedValue(undefined),
+    mfaStatus: vi.fn().mockResolvedValue({
+      currentLevel: 'aal1',
+      nextLevel: 'aal2',
+      verifiedFactors: 1,
+      verifiedFactorId: 'f1',
+    }),
     ...overrides,
   };
 }

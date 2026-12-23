@@ -62,6 +62,12 @@ export interface SupabaseAuthLike {
         code: string;
       }): Promise<RawResult<unknown>>;
       unenroll(params: { factorId: string }): Promise<RawResult<unknown>>;
+      listFactors(): Promise<
+        RawResult<{ all: readonly { id: string; factor_type: string; status: string }[] }>
+      >;
+      getAuthenticatorAssuranceLevel(): Promise<
+        RawResult<{ currentLevel: string | null; nextLevel: string | null }>
+      >;
     };
   };
 }
@@ -157,6 +163,21 @@ export function createSupabaseAuthGateway(client: SupabaseAuthLike): AuthGateway
 
     async unenrollTotp(factorId) {
       unwrap(await client.auth.mfa.unenroll({ factorId }));
+    },
+
+    async mfaStatus() {
+      const factors = unwrap(await client.auth.mfa.listFactors());
+      const levels = unwrap(await client.auth.mfa.getAuthenticatorAssuranceLevel());
+      const verified = factors.all.filter((factor) => factor.status === 'verified');
+      const first = verified[0];
+      return {
+        currentLevel:
+          levels.currentLevel === 'aal2' ? 'aal2' : levels.currentLevel === 'aal1' ? 'aal1' : null,
+        nextLevel:
+          levels.nextLevel === 'aal2' ? 'aal2' : levels.nextLevel === 'aal1' ? 'aal1' : null,
+        verifiedFactors: verified.length,
+        verifiedFactorId: first === undefined ? null : first.id,
+      };
     },
   };
 }

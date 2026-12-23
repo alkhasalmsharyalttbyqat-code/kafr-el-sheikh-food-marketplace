@@ -18,7 +18,7 @@ select is(
 
 select is(
   (select count(*) from public.settings where city_id is null),
-  5::bigint, 'platform settings are seeded');
+  13::bigint, 'platform settings are seeded, including the P7 feature flags');
 
 select * from finish();
 rollback;

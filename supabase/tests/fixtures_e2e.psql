@@ -1,4 +1,5 @@
--- Live-stack fixtures for the P6 dashboard E2E (apps/web/src/test/integration).
+-- Live-stack fixtures for the P6 dashboard and P7 admin console E2E
+-- (apps/web/src/test/integration, apps/admin/src/test/integration).
 -- Applied with psql, outside pgTAP, so it survives the test run. Idempotent.
 begin;
 
@@ -8,18 +9,24 @@ insert into auth.users (id, instance_id, aud, role, email, encrypted_password, e
                         email_change_token_current, phone_change, phone_change_token, reauthentication_token)
 values
   ('e1000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'owner@kfs.test', crypt('Passw0rd!123', gen_salt('bf')), now(), now(), now(), '{"provider":"email","providers":["email"]}', '{"full_name":"مالك المطعم"}', '', '', '', '', '', '', '', ''),
-  ('c1000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'customer@kfs.test', crypt('Passw0rd!123', gen_salt('bf')), now(), now(), now(), '{"provider":"email","providers":["email"]}', '{"full_name":"عميل تجريبي"}', '', '', '', '', '', '', '', '')
+  ('c1000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'customer@kfs.test', crypt('Passw0rd!123', gen_salt('bf')), now(), now(), now(), '{"provider":"email","providers":["email"]}', '{"full_name":"عميل تجريبي"}', '', '', '', '', '', '', '', ''),
+  ('e1000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'admin@kfs.test', crypt('Passw0rd!123', gen_salt('bf')), now(), now(), now(), '{"provider":"email","providers":["email"]}', '{"full_name":"مشرفة المدينة"}', '', '', '', '', '', '', '', '')
 on conflict (id) do nothing;
 
 update auth.users
 set confirmation_token = '', recovery_token = '', email_change = '',
     email_change_token_new = '', email_change_token_current = '',
     phone_change = '', phone_change_token = '', reauthentication_token = ''
-where id in ('e1000000-0000-0000-0000-0000000000a1', 'c1000000-0000-0000-0000-0000000000b1');
+where id in (
+  'e1000000-0000-0000-0000-0000000000a1',
+  'c1000000-0000-0000-0000-0000000000b1',
+  'e1000000-0000-0000-0000-0000000000a2'
+);
 
 update public.profiles set full_name = 'مالك المطعم' where id = 'e1000000-0000-0000-0000-0000000000a1';
 update public.profiles set full_name = 'عميل تجريبي', phone = '+201000000099'
 where id = 'c1000000-0000-0000-0000-0000000000b1';
+update public.profiles set full_name = 'مشرفة المدينة' where id = 'e1000000-0000-0000-0000-0000000000a2';
 
 insert into public.cities (id, code, name_ar)
 values ('b1000000-0000-0000-0000-0000000000c1', 'kfs', 'كفر الشيخ')
@@ -28,6 +35,13 @@ on conflict (id) do nothing;
 insert into public.coverage_zones (id, city_id, name_ar, delivery_fee_piastres)
 values ('d1000000-0000-0000-0000-0000000000d1', 'b1000000-0000-0000-0000-0000000000c1', 'وسط المدينة', 1500)
 on conflict (id) do nothing;
+
+-- The admin console E2E signs in as this city administrator. No TOTP factor is
+-- seeded: the suite enrolls one through GoTrue so the code is computed from the
+-- secret the API returns, exactly as an operator would.
+insert into public.user_platform_roles (user_id, role, city_id)
+values ('e1000000-0000-0000-0000-0000000000a2', 'admin', 'b1000000-0000-0000-0000-0000000000c1')
+on conflict do nothing;
 
 insert into public.restaurants (id, city_id, name_ar, slug, status, is_accepting_orders, phone, address_text)
 values ('f1000000-0000-0000-0000-0000000000e1', 'b1000000-0000-0000-0000-0000000000c1', 'مطعم البركة', 'el-baraka', 'active', true, '+20470000000', 'شارع الجيش')

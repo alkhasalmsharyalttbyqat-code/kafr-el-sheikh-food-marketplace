@@ -20,7 +20,7 @@ reset role;
 set local request.jwt.claims = '';
 
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"a1000000-0000-0000-0000-000000000001","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"a1000000-0000-0000-0000-000000000001","role":"authenticated","aal":"aal2"}';
 select throws_ok($q$
   select public.admin_grant_role('c2000000-0000-0000-0000-000000000002', 'admin',
     'b1000000-0000-0000-0000-00000000000a')
@@ -29,7 +29,7 @@ reset role;
 set local request.jwt.claims = '';
 
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"50000000-0000-0000-0000-000000000001","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"50000000-0000-0000-0000-000000000001","role":"authenticated","aal":"aal2"}';
 
 select is((select public.admin_grant_role('91000000-0000-0000-0000-000000000001', 'admin',
             'b2000000-0000-0000-0000-00000000000b') ->> 'role'), 'admin',
@@ -69,7 +69,7 @@ reset role;
 set local request.jwt.claims = '';
 
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"50000000-0000-0000-0000-000000000001","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"50000000-0000-0000-0000-000000000001","role":"authenticated","aal":"aal2"}';
 select is((select public.admin_set_blocked('c1000000-0000-0000-0000-000000000001', false) ->> 'is_blocked'),
   'false', 'a super admin can unblock an account');
 reset role;

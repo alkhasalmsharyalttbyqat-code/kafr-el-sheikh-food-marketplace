@@ -67,7 +67,7 @@ reset role;
 set local request.jwt.claims = '';
 
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"a2000000-0000-0000-0000-000000000002","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"a2000000-0000-0000-0000-000000000002","role":"authenticated","aal":"aal2"}';
 select throws_ok(
   $q$ select public.update_order_status('ee000000-0000-0000-0000-000000000001', 'confirmed') $q$,
   '42501', 'FORBIDDEN', 'an administrator of another city cannot touch the order');
@@ -103,7 +103,7 @@ reset role;
 set local request.jwt.claims = '';
 
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"a1000000-0000-0000-0000-000000000001","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"a1000000-0000-0000-0000-000000000001","role":"authenticated","aal":"aal2"}';
 select is(
   public.update_order_status((:'placed'::jsonb ->> 'order_id')::uuid, 'confirmed') ->> 'status',
   'confirmed', 'the administrator of the order city can confirm it');
@@ -133,7 +133,7 @@ reset role;
 set local request.jwt.claims = '';
 
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"50000000-0000-0000-0000-000000000001","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"50000000-0000-0000-0000-000000000001","role":"authenticated","aal":"aal2"}';
 select is(
   public.update_order_status((select id from public.orders
                                where idempotency_key = 'idem-213-0001'),

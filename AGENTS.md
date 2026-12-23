@@ -74,6 +74,56 @@ Repository memory for future sessions. Keep it short and factual.
 - UI tests run in jsdom (`apps/web/src/test`); they inject a fake service and a
   fake channel, so no network or Supabase instance is needed.
 
+## P7 admin console
+
+- `packages/admin` is the console's logic seam: `AdminGateway` (reads + writes),
+  `createAdminService` (validation, error mapping, `AdminResult`), `mfa.ts`
+  (`nextMfaStep`), `validation.ts` (EGP↔piastres, zone/coupon rules). The
+  gateway in `src/gateway/supabase.ts` takes a structural client subset, so the
+  package has no runtime dependency on supabase-js.
+- Every console write is an RPC: `admin_save_zone`, `admin_set_zone_active`,
+  `admin_save_coupon`, `admin_set_coupon_active`, `admin_set_city_active`,
+  `admin_set_setting`, `admin_approve_restaurant`,
+  `admin_review_restaurant_application`, `admin_grant_role`, `admin_set_blocked`,
+  plus `update_order_status`/`cancel_order` for cancellations. No client
+  `INSERT`/`UPDATE`.
+- Reads are city-scoped in the query *and* by RLS; a super admin passes
+  `city_id = null` only where the RPC allows the whole platform.
+- The MFA gate is strict and server-side: `app.admin_mfa_ok()` is true only for an
+  `aal2` token, so an administrator who never enrolled is refused exactly like one
+  on a stale `aal1` token. Enrolment goes through GoTrue's own factor endpoints,
+  which cannot write platform data, so there is no "first login" bypass. City RPCs
+  call `app.require_admin(city)`, platform RPCs `app.require_super_admin()`; both
+  raise `42501 MFA_REQUIRED`. The UI's step machine (`nextMfaStep`) mirrors the
+  rule but is not the control.
+- `apps/admin` (Vite, port 5174) is a pure presentation layer: `App` owns the
+  boot → login → MFA → console stages, screens take `service` + `cityId`, and
+  `useAsync` wraps `AdminResult` into loading/error/ready. The client keeps its
+  session in `sessionStorage` (`adminAuthOptions`), not `localStorage` — see
+  ADR-0018; the CSP header is built but still has to be served at deploy time
+  (`docs/security-headers.md`).
+- Feature flags are an allow-list in `admin_set_setting`; adding a flag means a
+  migration, a `FEATURE_FLAGS` entry and i18n keys. The console refuses paid
+  providers by policy — the settings screen states it in Arabic.
+- Zone boundaries are stored as GeoJSON pasted into the form; an interactive OSM
+  polygon picker is not implemented yet (no map dependency in the bundle).
+- Console strings live under `admin.*` and `error.admin.*` in
+  `packages/shared/src/i18n/ar.ts`; field errors are translation keys returned by
+  `validation.ts` and translated by `Field`.
+- Any new privileged RPC must call `app.require_admin`/`app.require_super_admin`;
+  `supabase/tests/217_admin_mfa.test.sql` is the regression net that walks every
+  privileged entry point at `aal1` and expects `MFA_REQUIRED`. `admin_grant_role`
+  and `admin_set_blocked` are super-admin only.
+- `apps/admin/src/test/integration/admin.e2e.test.ts` runs against the live stack
+  (CI step "Admin console end-to-end"). It enrolls a real TOTP factor from the
+  secret GoTrue returns, computes RFC 6238 codes with `node:crypto`, and unenrolls
+  in `afterAll`, so it is safe to re-run. `supabase/tests/fixtures_e2e.psql` seeds
+  `admin@kfs.test` as a city admin with no factor.
+- The live-stack fixtures leave rows behind (zones, orders, factors). pgTAP suites
+  that assert exact counts (`100_rls_catalog`, `101_rls_profiles`,
+  `102_rls_orders`) fail after an e2e run until `pnpm db:reset` — reset before
+  `pnpm db:test` when debugging.
+
 ## Environment quirks
 
 - The sandbox may lose `~/.local/bin/pnpm` between sessions; recreate with

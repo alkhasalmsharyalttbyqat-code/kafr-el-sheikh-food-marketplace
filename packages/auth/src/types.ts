@@ -55,6 +55,16 @@ export interface SignInInput {
   readonly password: string;
 }
 
+export type AssuranceLevel = 'aal1' | 'aal2' | null;
+
+export interface MfaStatus {
+  readonly currentLevel: AssuranceLevel;
+  /** What the server would grant after a challenge; null when no factor is enrolled. */
+  readonly nextLevel: AssuranceLevel;
+  readonly verifiedFactors: number;
+  readonly verifiedFactorId: string | null;
+}
+
 export interface TotpEnrollment {
   readonly factorId: string;
   readonly qrCode: string;

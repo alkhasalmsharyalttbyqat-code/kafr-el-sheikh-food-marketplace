@@ -1,6 +1,13 @@
 import { authFailure, mapGatewayError } from './errors';
 import { isSessionValid, type SessionStore } from './session';
-import type { AuthResult, AuthSession, SignInInput, SignUpInput, TotpEnrollment } from './types';
+import type {
+  AuthResult,
+  AuthSession,
+  MfaStatus,
+  SignInInput,
+  SignUpInput,
+  TotpEnrollment,
+} from './types';
 import { validateEmail, validateFullName, validatePassword } from './validation';
 
 export interface GatewaySession {
@@ -27,6 +34,7 @@ export interface AuthGateway {
   challengeTotp(factorId: string): Promise<{ challengeId: string }>;
   verifyTotp(input: { factorId: string; challengeId: string; code: string }): Promise<void>;
   unenrollTotp(factorId: string): Promise<void>;
+  mfaStatus(): Promise<MfaStatus>;
 }
 
 export interface AuthServiceOptions {
@@ -50,6 +58,7 @@ export interface AuthService {
   getValidSession(): Promise<AuthSession | null>;
   enrollTotp(): Promise<AuthResult<TotpEnrollment>>;
   confirmTotp(factorId: string, code: string): Promise<AuthResult<null>>;
+  mfaStatus(): Promise<AuthResult<MfaStatus>>;
   disableTotp(factorId: string): Promise<AuthResult<null>>;
 }
 
@@ -177,6 +186,14 @@ export function createAuthService(options: AuthServiceOptions): AuthService {
         const challenge = await gateway.challengeTotp(factorId);
         await gateway.verifyTotp({ factorId, challengeId: challenge.challengeId, code: trimmed });
         return { ok: true, data: null };
+      } catch (error) {
+        return mapGatewayError(error);
+      }
+    },
+
+    async mfaStatus() {
+      try {
+        return { ok: true, data: await gateway.mfaStatus() };
       } catch (error) {
         return mapGatewayError(error);
       }
