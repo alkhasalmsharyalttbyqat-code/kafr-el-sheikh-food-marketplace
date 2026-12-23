@@ -1,7 +1,7 @@
 -- Restaurant operations: owner/manager may edit, staff may read, others may not.
 begin;
 \ir fixtures_rls.psql
-select plan(11);
+select plan(12);
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"e1000000-0000-0000-0000-000000000001","role":"authenticated"}';
@@ -23,11 +23,14 @@ set local request.jwt.claims = '';
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"a1000000-0000-0000-0000-000000000001","role":"authenticated","aal":"aal2"}';
 
-with u as (
-  update public.restaurants set status = 'suspended', is_accepting_orders = false
-  where id = 'f1000000-0000-0000-0000-000000000001' returning 1
-)
-select is((select count(*) from u), 1::bigint, 'city admin may change status in their city');
+select is(
+  (select public.admin_approve_restaurant('f1000000-0000-0000-0000-000000000001', false, 'إيقاف مؤقت') ->> 'status'),
+  'suspended', 'city admin may change status in their city through the RPC');
+
+select throws_ok($q$
+  update public.restaurants set status = 'suspended'
+  where id = 'f1000000-0000-0000-0000-000000000001'
+$q$, '42501', null, 'a city admin cannot change status with a direct write');
 
 reset role;
 set local request.jwt.claims = '';

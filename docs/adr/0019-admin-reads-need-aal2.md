@@ -70,10 +70,11 @@ policies alone would have changed nothing:
 - Negative / cost: `supabase/tests/{100,101,102,103,105,107,109,203}` now use `aal2`
   claims where they exercise an administrative read, and `218_admin_read_mfa.test.sql`
   is the regression net (72 assertions, both levels, cross-city, all roles).
-- Still open (separate decision): the **write** branches of the split policies and
-  the remaining admin write policies (`restaurants_update_staff`,
-  `restaurants_insert_admin`, `restaurant_applications_update`,
-  `restaurant_members_*`) still answer to the role alone, so an `aal1` administrator
-  can write those tables directly through PostgREST, skipping the RPC validation and
-  the `MFA_REQUIRED` contract. Closing that means revoking the table grants and
-  deciding which RPC owns each write; it is tracked as the next hardening item.
+- Closed by [ADR-0020](./0020-administrative-writes-need-rpcs.md): the write
+  branches of the split policies answered to the role alone, and `INSERT` is never
+  filtered by a SELECT policy, so an `aal1` administrator could still write
+  `coverage_zones`, `settings`, `user_platform_roles`, `coupons`, `promotions`,
+  `restaurants`, `restaurant_applications` and `restaurant_members` directly. Those
+  grants are revoked or narrowed, and each administrative write now belongs to an
+  RPC. Note the asymmetry this ADR relies on: `UPDATE`/`DELETE` need the row to be
+  visible under the SELECT policy, `INSERT` does not.

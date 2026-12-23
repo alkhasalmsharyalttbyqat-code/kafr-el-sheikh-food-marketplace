@@ -1,7 +1,7 @@
 -- P3: self-service restaurant onboarding requires city approval.
 begin;
 \ir fixtures_rls.psql
-select plan(17);
+select plan(18);
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"c1000000-0000-0000-0000-000000000001","role":"authenticated"}';
@@ -116,8 +116,14 @@ select is((select role from public.restaurant_members
               and user_id = 'c1000000-0000-0000-0000-000000000001'), 'owner',
   'the applicant becomes the owner');
 select throws_ok(format($q$
-  update public.restaurant_applications set status = 'rejected' where id = %L
-$q$, :'app_id'), '42501', null, 'a decided application is immutable');
+  select public.admin_review_restaurant_application(%L, false, 'متأخر')
+$q$, :'app_id'), '22023', null, 'a decided application is immutable');
+
+with u as (
+  update public.restaurant_applications set status = 'rejected' where id = :'app_id' returning 1
+)
+select is((select count(*) from u), 0::bigint,
+  'a direct update cannot rewrite a decided application');
 reset role;
 set local request.jwt.claims = '';
 
