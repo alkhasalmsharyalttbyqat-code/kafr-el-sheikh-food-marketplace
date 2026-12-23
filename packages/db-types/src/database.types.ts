@@ -867,6 +867,11 @@ isOneToOne: false
 "get_public_restaurant":
 { Args: { "p_slug": string }; Returns: Json
                            },
+"list_city_restaurants":
+{ Args: { "p_city": string,"p_cursor"?: string,"p_limit"?: number,"p_zone"?: string }; Returns: {
+              "avg_prep_minutes": number,"cover_url": string,"delivery_fee_piastres": number,"description_ar": string,"eta_minutes": number,"has_schedule": boolean,"id": string,"is_accepting_orders": boolean,"is_open_now": boolean,"logo_url": string,"min_order_piastres": number,"name_ar": string,"next_cursor": string,"rating_avg": number,"rating_count": number,"slug": string,"zone_min_order_piastres": number
+            }[]
+                           },
 "order_contact":
 { Args: { "p_order": string }; Returns: Json
                            },

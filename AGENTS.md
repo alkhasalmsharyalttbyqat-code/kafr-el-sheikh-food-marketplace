@@ -200,3 +200,21 @@ Repository memory for future sessions. Keep it short and factual.
   `public_assets_guard` runs `AFTER INSERT` so RLS decides authorization first.
 - Client code uses `@kfs/catalog` and `@kfs/media`; the QR code points at
   `/r/{slug}` and must be built from an https origin.
+
+## P8 customer app (Expo)
+
+- `apps/mobile` is the customer app: `src/App.tsx` is the only module that builds
+  the Supabase client and the services; screens receive them as props. Keep new
+  screens on the same rule — no `supabase` import inside a component.
+- Metro must keep pnpm's hierarchical lookup. `disableHierarchicalLookup = true`
+  breaks the bundle (`Unable to resolve "invariant"` from react-native).
+  `apps/mobile/metro.config.js` only adds `watchFolders` and `nodeModulesPaths`.
+- `list_city_restaurants` (migration `20261228130000`) returns
+  `next_cursor` **only** on the last row of a page that has a following page;
+  `NULL` means stop. The client never counts rows to guess `hasMore`.
+- `useHomeFeed` separates `error` (first page failed, nothing to show) from
+  `moreError` (a later page failed, the rows on screen stay valid) and exposes
+  `refreshing` so `RefreshControl` does not spin during the first load.
+- `pnpm db:types` writes through `packages/db-types/scripts/generate.mjs`: temp
+  file + `assertComplete` + rename. Never go back to `supabase gen types > file`
+  — a failed run truncated the file and broke every import.
