@@ -24,6 +24,7 @@ decision log.
 | [0016](./0016-realtime-board-merge.md) | The merchant board merges realtime events | Accepted |
 | [0017](./0017-admin-writes-are-rpcs-behind-mfa.md) | Admin writes are RPCs behind an MFA gate | Accepted |
 | [0018](./0018-admin-session-storage-and-csp.md) | The admin session lives in the tab, and CSP is a deployment duty | Accepted |
+| [0019](./0019-admin-reads-need-aal2.md) | Administrative reads need the second factor too | Accepted |
 
 ## Adding a decision
 

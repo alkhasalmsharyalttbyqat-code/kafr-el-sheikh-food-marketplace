@@ -42,7 +42,7 @@ reset role;
 set local request.jwt.claims = '';
 
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"a1000000-0000-0000-0000-000000000001","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"a1000000-0000-0000-0000-000000000001","role":"authenticated","aal":"aal2"}';
 
 select is((select count(*) from public.profiles
             where id in ('c1000000-0000-0000-0000-000000000001',
@@ -58,7 +58,7 @@ reset role;
 set local request.jwt.claims = '';
 
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"50000000-0000-0000-0000-000000000001","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"50000000-0000-0000-0000-000000000001","role":"authenticated","aal":"aal2"}';
 
 select is((select count(*) from public.profiles), 9::bigint,
   'super admin sees every profile');

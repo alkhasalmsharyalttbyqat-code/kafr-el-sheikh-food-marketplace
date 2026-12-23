@@ -57,9 +57,10 @@ boundary (ADR-0013), so the question is where the extra rules live.
 - Negative / cost: a token minted before the challenge stays `aal1` for its whole
   lifetime, so deleting a factor does not revoke write access before the token
   expires (`jwt_expiry` is one hour). Keep that window short in production.
-- Follow-up work: gate the admin **read** policies (`audit_log`, `profiles`, city
-  orders) on the assurance level too; today they answer to `is_city_admin` alone,
-  so an `aal1` admin token can still read its city. Reads are lower risk than
-  writes, but the rule should end up the same. An interactive OSM polygon picker
-  for zone boundaries and a Playwright journey against a seeded local stack are
-  still open.
+- Follow-up work: the read side is now gated too — see
+  [ADR-0019](./0019-admin-reads-need-aal2.md). The write branches that still answer
+  to the role alone (`coverage_zones`, `settings`, `user_platform_roles`,
+  `coupons`, `promotions`, `restaurants`, `restaurant_applications`,
+  `restaurant_members`) are recorded there as the next hardening item. An
+  interactive OSM polygon picker for zone boundaries and a Playwright journey
+  against a seeded local stack are still open.
