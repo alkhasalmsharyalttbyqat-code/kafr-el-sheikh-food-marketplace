@@ -6,8 +6,8 @@ export const emailSchema = z
   .string()
   .trim()
   .toLowerCase()
-  .email('invalid_email')
-  .max(254, 'email_too_long');
+  .max(254, 'email_too_long')
+  .pipe(z.email('invalid_email'));
 
 export const passwordSchema = z.string().min(8, 'password_too_short').max(72, 'password_too_long');
 

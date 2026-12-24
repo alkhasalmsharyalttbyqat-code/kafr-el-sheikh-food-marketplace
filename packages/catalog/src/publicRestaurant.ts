@@ -6,7 +6,7 @@ const numeric = z.union([z.number(), z.string()]).transform(Number);
 
 export const publicRestaurantSchema = z.object({
   restaurant: z.object({
-    id: z.string().uuid(),
+    id: z.guid(),
     slug: slugSchema,
     name_ar: z.string().min(1),
     description_ar: z.string().nullable(),
@@ -19,7 +19,7 @@ export const publicRestaurantSchema = z.object({
     rating_avg: numeric,
     rating_count: numeric,
     is_accepting_orders: z.boolean(),
-    city: z.object({ id: z.string().uuid(), name_ar: z.string().min(1) }),
+    city: z.object({ id: z.guid(), name_ar: z.string().min(1) }),
   }),
   hours: z.array(
     z.object({
@@ -31,7 +31,7 @@ export const publicRestaurantSchema = z.object({
   ),
   delivery_zones: z.array(
     z.object({
-      zone_id: z.string().uuid(),
+      zone_id: z.guid(),
       name_ar: z.string().min(1),
       delivery_fee_piastres: numeric,
       min_order_piastres: numeric,
@@ -40,12 +40,12 @@ export const publicRestaurantSchema = z.object({
   ),
   menu: z.array(
     z.object({
-      id: z.string().uuid(),
+      id: z.guid(),
       name_ar: z.string().min(1),
       sort_order: numeric,
       items: z.array(
         z.object({
-          id: z.string().uuid(),
+          id: z.guid(),
           name_ar: z.string().min(1),
           description_ar: z.string().nullable(),
           price_piastres: numeric,
@@ -54,14 +54,14 @@ export const publicRestaurantSchema = z.object({
           sort_order: numeric,
           options: z.array(
             z.object({
-              id: z.string().uuid(),
+              id: z.guid(),
               name_ar: z.string().min(1),
               min_select: numeric,
               max_select: numeric,
               is_required: z.boolean(),
               choices: z.array(
                 z.object({
-                  id: z.string().uuid(),
+                  id: z.guid(),
                   name_ar: z.string().min(1),
                   price_delta_piastres: numeric,
                   is_available: z.boolean(),

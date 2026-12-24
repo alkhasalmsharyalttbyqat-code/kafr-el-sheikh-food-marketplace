@@ -19,6 +19,22 @@ describe('email', () => {
     expect(emailSchema.safeParse('user@').success).toBe(false);
     expect(emailSchema.safeParse('user example.com').success).toBe(false);
   });
+
+  it('enforces the 254 character cap', () => {
+    const local = (length: number) => `${'a'.repeat(length)}@example.com`;
+    expect(emailSchema.safeParse(local(242)).success).toBe(true);
+    expect(emailSchema.safeParse(local(243)).success).toBe(false);
+  });
+
+  it('rejects a hostile multi-megabyte string without scanning it as an address', () => {
+    const started = performance.now();
+    const parsed = emailSchema.safeParse('x'.repeat(2_000_000));
+    const elapsed = performance.now() - started;
+
+    if (parsed.success) throw new Error('a two megabyte email was accepted');
+    expect(parsed.error.issues.map((issue) => issue.message)).toEqual(['email_too_long']);
+    expect(elapsed).toBeLessThan(5_000);
+  });
 });
 
 describe('password', () => {

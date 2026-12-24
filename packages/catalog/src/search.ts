@@ -73,8 +73,8 @@ export function buildSearchInput(raw: {
 
 const rowSchema = z.object({
   kind: z.enum(['restaurant', 'item']),
-  id: z.string().uuid(),
-  restaurant_id: z.string().uuid(),
+  id: z.guid(),
+  restaurant_id: z.guid(),
   restaurant_slug: z.string().min(1),
   name_ar: z.string().min(1),
   subtitle_ar: z.string().nullable(),
