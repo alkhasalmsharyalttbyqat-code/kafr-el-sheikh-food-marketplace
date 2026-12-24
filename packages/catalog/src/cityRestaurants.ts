@@ -87,7 +87,7 @@ const nullableCountSchema = z
   .transform((value) => (value === null ? null : Number(value)));
 
 const rowSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   slug: z.string().min(1),
   name_ar: z.string().min(1),
   description_ar: z.string().nullable(),

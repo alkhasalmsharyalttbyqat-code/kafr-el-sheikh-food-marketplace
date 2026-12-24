@@ -20,7 +20,7 @@ export interface CityLookup {
   byCode(code: string): Promise<string | null>;
 }
 
-const citySchema = z.object({ id: z.string().uuid() });
+const citySchema = z.object({ id: z.guid() });
 
 export function createCityLookup(client: CitiesClient): CityLookup {
   return {
