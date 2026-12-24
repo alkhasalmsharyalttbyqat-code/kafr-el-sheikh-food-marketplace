@@ -1,0 +1,10 @@
+# Fingerprint-level false-positive list. Nothing here disables a rule or a path.
+#
+# 2661ce6 apps/mobile/src/env.test.ts:23 was a synthetic fixture, not a credential:
+#   * header segment is the literal word "header" and is not valid base64;
+#   * payload decodes to {"role":"service_role"} and nothing else;
+#   * signature segment is the literal word "signature".
+# The test only asserts that parsePublicEnv rejects a service_role key.
+# 9acd1c6 builds the same fixture at runtime, so the tip of the branch is clean;
+# this entry keeps the historical commit from failing the PR range scan.
+2661ce6822d08dde6a222a3aab65521cc930d67f:apps/mobile/src/env.test.ts:generic-api-key:23
