@@ -166,3 +166,100 @@ describe('deliveryZonesSchema', () => {
     expect(parsed.success).toBe(false);
   });
 });
+
+describe('size limits and hostile input', () => {
+  const dish = {
+    restaurant_id: RESTAURANT_ID,
+    category_id: CATEGORY_ID,
+    name_ar: 'كشري',
+    price_piastres: 4500,
+  };
+
+  const zone = (index: number) => ({
+    zone_id: `b1100000-0000-0000-0000-${String(index).padStart(12, '0')}`,
+    delivery_fee_piastres: 1500,
+    min_order_piastres: 5000,
+    eta_minutes: 40,
+  });
+
+  it('accepts a full week of opening hours and rejects an eighth day', () => {
+    const week = Array.from({ length: 7 }, (_, day) => ({ day_of_week: day, is_closed: true }));
+    expect(openingHoursSchema.safeParse(week).success).toBe(true);
+    expect(
+      openingHoursSchema.safeParse([...week, { day_of_week: 0, is_closed: true }]).success,
+    ).toBe(false);
+  });
+
+  it('accepts fifty delivery zones and rejects fifty-one', () => {
+    expect(
+      deliveryZonesSchema.safeParse(Array.from({ length: 50 }, (_, i) => zone(i))).success,
+    ).toBe(true);
+    expect(
+      deliveryZonesSchema.safeParse(Array.from({ length: 51 }, (_, i) => zone(i))).success,
+    ).toBe(false);
+  });
+
+  it('rejects an oversized collection after a single size check', () => {
+    const hostile = Array.from({ length: 200_000 }, (_, day) => ({
+      day_of_week: day,
+      is_closed: true,
+    }));
+    const started = performance.now();
+    const parsed = openingHoursSchema.safeParse(hostile);
+    const elapsed = performance.now() - started;
+
+    if (parsed.success) throw new Error('oversized opening hours were accepted');
+    expect(parsed.error.issues).toHaveLength(1);
+    expect(parsed.error.issues[0]?.code).toBe('too_big');
+    expect(elapsed).toBeLessThan(5_000);
+  });
+
+  it('accepts Postgres uuid shapes and rejects anything else', () => {
+    expect(menuItemInputSchema.safeParse(dish).success).toBe(true);
+    expect(
+      menuItemInputSchema.safeParse({
+        ...dish,
+        restaurant_id: 'A0EEBC99-9C0B-4EF8-BB6D-6BB9BD380A11',
+      }).success,
+    ).toBe(true);
+    for (const restaurant_id of ['not-a-uuid', 'f1000000-0000-0000-0000-00000000000', '']) {
+      expect(menuItemInputSchema.safeParse({ ...dish, restaurant_id }).success).toBe(false);
+    }
+  });
+
+  it('accepts only absolute https image urls', () => {
+    for (const image_url of [
+      'http://cdn.example.test/dish.webp',
+      'https:/cdn.example.test/dish.webp',
+      'https://',
+      'javascript:alert(1)',
+      'data:image/png;base64,AAAA',
+      'ftp://cdn.example.test/dish.webp',
+    ]) {
+      expect(menuItemInputSchema.safeParse({ ...dish, image_url }).success).toBe(false);
+    }
+    expect(
+      menuItemInputSchema.safeParse({
+        ...dish,
+        image_url: 'https://cdn.example.test/dish.webp?width=640',
+      }).success,
+    ).toBe(true);
+  });
+
+  it('rejects an image url past the 2048 character cap', () => {
+    const prefix = 'https://cdn.example.test/';
+    const fits = prefix + 'a'.repeat(2048 - prefix.length);
+    expect(menuItemInputSchema.safeParse({ ...dish, image_url: fits }).success).toBe(true);
+    expect(menuItemInputSchema.safeParse({ ...dish, image_url: `${fits}a` }).success).toBe(false);
+  });
+
+  it('enforces the field length caps', () => {
+    expect(menuItemInputSchema.safeParse({ ...dish, name_ar: 'ك'.repeat(120) }).success).toBe(true);
+    expect(menuItemInputSchema.safeParse({ ...dish, name_ar: 'ك'.repeat(121) }).success).toBe(
+      false,
+    );
+    expect(
+      menuItemInputSchema.safeParse({ ...dish, description_ar: 'و'.repeat(601) }).success,
+    ).toBe(false);
+  });
+});

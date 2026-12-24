@@ -6,7 +6,7 @@ export interface PublicEnv {
 }
 
 const publicEnvSchema = z.object({
-  supabaseUrl: z.string().url('invalid_supabase_url'),
+  supabaseUrl: z.url('invalid_supabase_url'),
   supabaseAnonKey: z.string().min(20, 'invalid_supabase_anon_key'),
 });
 
