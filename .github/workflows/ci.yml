@@ -18,13 +18,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           version: 9.15.9
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -55,7 +55,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Detect migrations
         id: migrations
@@ -67,7 +67,7 @@ jobs:
             echo "No migrations yet (P1 scope). Skipping database tests."
           fi
 
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@v3
         if: steps.migrations.outputs.run == 'true'
         with:
           version: 2.122.1
@@ -85,12 +85,12 @@ jobs:
           supabase gen types typescript --local > /tmp/database.types.ts
           diff -u packages/db-types/src/database.types.ts /tmp/database.types.ts
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         if: steps.migrations.outputs.run == 'true'
         with:
           version: 9.15.9
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: steps.migrations.outputs.run == 'true'
         with:
           node-version: 22
