@@ -4,6 +4,13 @@ import {
   type CatalogErrorCode,
   type CatalogResult,
 } from './errors';
+import {
+  buildCityListInput,
+  cityNextCursorOf,
+  parseCityRestaurants,
+  type CityListInput,
+  type CityPage,
+} from './cityRestaurants';
 import { parsePublicRestaurant, type PublicRestaurant } from './publicRestaurant';
 import {
   buildSearchInput,
@@ -23,6 +30,7 @@ import {
 
 export interface CatalogGateway {
   searchCatalog(input: SearchInput): Promise<unknown>;
+  listCityRestaurants(input: CityListInput): Promise<unknown>;
   getPublicRestaurant(slug: string): Promise<unknown>;
   insertRow(table: string, row: Record<string, unknown>): Promise<unknown>;
   updateRow(table: string, id: string, patch: Record<string, unknown>): Promise<unknown>;
@@ -58,6 +66,7 @@ interface ErrorShape {
 
 export function mapGatewayError(error: unknown): CatalogErrorCode {
   if (typeof error === 'string') {
+    if (/CURSOR_INVALID/i.test(error)) return 'invalid_cursor';
     const mapped = CODE_MAP[error];
     if (mapped) return mapped;
     if (/fetch|network/i.test(error)) return 'network';
@@ -65,13 +74,19 @@ export function mapGatewayError(error: unknown): CatalogErrorCode {
   }
 
   const shape = error as ErrorShape | null;
+  const message = typeof shape?.message === 'string' ? shape.message : '';
+
+  // The database tags several distinct failures with 22023, so the message is
+  // the only way to tell a stale cursor from a bad zone.
+  if (/CURSOR_INVALID/i.test(message)) return 'invalid_cursor';
+  if (/ZONE_INVALID|CITY_REQUIRED/i.test(message)) return 'invalid_input';
+
   const code = typeof shape?.code === 'string' ? shape.code : null;
   if (code) {
     const mapped = CODE_MAP[code];
     if (mapped) return mapped;
   }
 
-  const message = typeof shape?.message === 'string' ? shape.message : '';
   if (/failed to fetch|networkerror|fetch failed|timeout/i.test(message)) return 'network';
 
   return 'unexpected';
@@ -105,6 +120,27 @@ export function createCatalogService(gateway: CatalogGateway) {
       return catalogSuccess({
         rows: rows.data,
         nextCursor: nextCursorOf(rows.data, input.data.limit),
+      });
+    },
+
+    async cityPage(raw: {
+      cityId?: unknown;
+      zoneId?: unknown;
+      limit?: unknown;
+      cursor?: unknown;
+    }): Promise<CatalogResult<CityPage>> {
+      const input = buildCityListInput(raw);
+      if (!input.ok) return input;
+
+      const response = await call(() => gateway.listCityRestaurants(input.data));
+      if (!response.ok) return response;
+
+      const rows = parseCityRestaurants(response.data);
+      if (!rows.ok) return rows;
+
+      return catalogSuccess({
+        rows: rows.data,
+        nextCursor: cityNextCursorOf(rows.data),
       });
     },
 

@@ -19,6 +19,7 @@ const SEARCH_ROW = {
 function fakeGateway(overrides: Partial<CatalogGateway> = {}): CatalogGateway {
   return {
     searchCatalog: vi.fn(async () => [SEARCH_ROW]),
+    listCityRestaurants: vi.fn(async () => []),
     getPublicRestaurant: vi.fn(async () => publicRestaurantPayload()),
     insertRow: vi.fn(async () => ({ id: ITEM_ID })),
     updateRow: vi.fn(async () => ({ id: ITEM_ID })),

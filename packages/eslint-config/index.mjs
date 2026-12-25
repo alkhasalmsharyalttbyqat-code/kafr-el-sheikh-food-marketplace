@@ -32,4 +32,9 @@ export default tseslint.config(
     files: ['**/*.test.ts', '**/*.test.tsx', '**/*.config.ts', '**/build.ts'],
     rules: { 'no-console': 'off', '@typescript-eslint/no-non-null-assertion': 'off' },
   },
+  {
+    // Metro and Babel load their configuration through require().
+    files: ['**/*.config.js', '**/*.config.cjs', '**/metro.config.js', '**/babel.config.js'],
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
+  },
 );

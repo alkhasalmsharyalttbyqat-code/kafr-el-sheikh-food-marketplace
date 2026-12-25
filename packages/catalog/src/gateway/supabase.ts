@@ -1,4 +1,5 @@
 import type { CatalogGateway } from '../api';
+import type { CityListInput } from '../cityRestaurants';
 import type { SearchInput } from '../search';
 
 type QueryResult = PromiseLike<{ data: unknown; error: unknown }>;
@@ -50,6 +51,17 @@ export function createSupabaseCatalogGateway(client: SupabaseCatalogClient): Cat
 
     async getPublicRestaurant(slug: string) {
       return unwrap(await client.rpc('get_public_restaurant', { p_slug: slug }));
+    },
+
+    async listCityRestaurants(input: CityListInput) {
+      return unwrap(
+        await client.rpc('list_city_restaurants', {
+          p_city: input.cityId,
+          p_zone: input.zoneId,
+          p_limit: input.limit,
+          p_cursor: input.cursor,
+        }),
+      );
     },
 
     async insertRow(table: string, row: Record<string, unknown>) {
