@@ -1,5 +1,5 @@
 import type { MerchantOrder, OrderDetails, RestaurantSummary } from '@kfs/orders';
-import { vi } from 'vitest';
+import { vi, type Mock } from 'vitest';
 import type { BoardSubscriptionLike } from '../hooks/useMerchantBoard';
 import type { MerchantOrdersService } from '@kfs/orders';
 
@@ -93,7 +93,7 @@ export interface FakeSubscription extends BoardSubscriptionLike {
     onOrder: (order: MerchantOrder) => void;
     onStatus: (status: 'SUBSCRIBED' | 'CHANNEL_ERROR' | 'TIMED_OUT' | 'CLOSED') => void;
   };
-  readonly unsubscribe: ReturnType<typeof vi.fn>;
+  readonly unsubscribe: Mock<() => void>;
   readonly emitOrder: (order: MerchantOrder) => void;
   readonly emitStatus: (status: 'SUBSCRIBED' | 'CHANNEL_ERROR' | 'TIMED_OUT' | 'CLOSED') => void;
 }
@@ -112,7 +112,7 @@ export function makeSubscriptionFactory(): {
   }) => {
     const subscription: FakeSubscription = {
       handlers,
-      unsubscribe: vi.fn(),
+      unsubscribe: vi.fn<() => void>(),
       emitOrder: (order) => handlers.onOrder(order),
       emitStatus: (status) => handlers.onStatus(status),
     };
