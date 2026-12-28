@@ -17,7 +17,7 @@
     "@kfs/shared": "workspace:*",
     "@supabase/supabase-js": "^2.47.10",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.0",
