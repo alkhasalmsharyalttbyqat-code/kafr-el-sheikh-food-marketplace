@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { createAdminService, type AdminGateway } from '@kfs/admin';
@@ -63,7 +63,13 @@ function createStatefulGateway() {
     listRestaurants: async () => restaurants,
     listOrders: async () => [],
     listCoupons: async () => coupons,
-    listSettings: async () => [{ key: 'orders.coupon_enabled', cityId: null, value: true }],
+    listSettings: async () => [
+      {
+        key: 'orders.coupon_enabled',
+        cityId: null,
+        value: settings.has('orders.coupon_enabled') ? settings.get('orders.coupon_enabled') : true,
+      },
+    ],
     listAudit: async () =>
       audit.map((action, index) => ({
         id: `audit-${index}`,
@@ -177,58 +183,106 @@ function createDeps(gateway: AdminGateway): AdminAppDeps {
   };
 }
 
-async function signInAndOpenConsole(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(await screen.findByLabelText('البريد الإلكتروني'), 'admin@kfs.test');
-  await user.type(screen.getByLabelText('كلمة المرور'), 'StrongPass123');
+type User = ReturnType<typeof userEvent.setup>;
+
+/**
+ * Opens the real shell (App -> AdminService -> gateway) instead of mounting a
+ * screen directly. Long inputs are seeded with `fireEvent.change`; the
+ * per-keystroke login behaviour has its own test in App.test.tsx and the coupon
+ * test below still types with `user.type`.
+ */
+async function openConsole(state: ReturnType<typeof createStatefulGateway>): Promise<User> {
+  const user = userEvent.setup();
+  render(<App deps={createDeps(state.gateway)} />);
+
+  fireEvent.change(await screen.findByLabelText('البريد الإلكتروني'), {
+    target: { value: 'admin@kfs.test' },
+  });
+  fireEvent.change(screen.getByLabelText('كلمة المرور'), {
+    target: { value: 'StrongPass123' },
+  });
   await user.click(screen.getByRole('button', { name: 'دخول' }));
   await screen.findByRole('heading', { name: 'لوحة إدارة سوق كفر الشيخ' });
+
+  return user;
+}
+
+async function openAuditTrail(user: User) {
+  await user.click(screen.getByRole('button', { name: 'التدقيق' }));
+  await screen.findByRole('table');
 }
 
 describe('admin journey', () => {
-  it('approves a restaurant, adds a zone, publishes a coupon and flips a flag', async () => {
-    const user = userEvent.setup();
+  it('approves a pending restaurant and records it in the audit trail', async () => {
     const state = createStatefulGateway();
-    render(<App deps={createDeps(state.gateway)} />);
+    const user = await openConsole(state);
 
-    await signInAndOpenConsole(user);
-
-    // Approve the pending restaurant.
     await user.click(screen.getByRole('button', { name: 'المطاعم' }));
     const pendingRow = (await screen.findByText('مطعم البركة')).closest('tr');
     expect(pendingRow).not.toBeNull();
     await user.click(within(pendingRow as HTMLElement).getByRole('button', { name: 'اعتماد' }));
-    await waitFor(() => expect(state.restaurants[0]?.status).toBe('active'));
-    expect(await screen.findByText('نشط')).toBeInTheDocument();
 
-    // Add a coverage zone in pounds.
+    expect(await screen.findByText('نشط')).toBeInTheDocument();
+    expect(state.restaurants[0]).toMatchObject({ status: 'active', isAcceptingOrders: true });
+
+    await openAuditTrail(user);
+    expect(await screen.findByText('restaurant.approved')).toBeInTheDocument();
+  });
+
+  it('adds a coverage zone in pounds and records it in the audit trail', async () => {
+    const state = createStatefulGateway();
+    const user = await openConsole(state);
+
     await user.click(screen.getByRole('button', { name: 'المدن والمناطق' }));
     await user.click(await screen.findByRole('button', { name: 'إضافة منطقة' }));
-    await user.type(screen.getByLabelText('اسم المنطقة'), 'سيدي سالم');
+    fireEvent.change(screen.getByLabelText('اسم المنطقة'), { target: { value: 'سيدي سالم' } });
     await user.click(screen.getByRole('button', { name: 'حفظ' }));
-    await waitFor(() => expect(state.zones).toHaveLength(1));
-    expect(await screen.findByText('سيدي سالم')).toBeInTheDocument();
 
-    // Publish a public coupon.
+    expect(await screen.findByText('سيدي سالم')).toBeInTheDocument();
+    expect(state.zones).toHaveLength(1);
+
+    await openAuditTrail(user);
+    expect(await screen.findByText('zone.saved')).toBeInTheDocument();
+  });
+
+  it('publishes a coupon typed by the admin and records it in the audit trail', async () => {
+    const state = createStatefulGateway();
+    const user = await openConsole(state);
+
     await user.click(screen.getByRole('button', { name: 'الكوبونات' }));
     await user.click(await screen.findByRole('button', { name: 'إضافة كوبون' }));
-    await user.type(screen.getByLabelText('الكود'), 'kfs20');
-    await user.click(screen.getByRole('button', { name: 'حفظ' }));
-    await waitFor(() => expect(state.coupons).toHaveLength(1));
-    expect(state.coupons[0]?.code).toBe('KFS20');
 
-    // Flip a feature flag for the city.
+    const code = screen.getByLabelText('الكود');
+    await user.type(code, 'kfs20');
+    expect(code).toHaveValue('kfs20');
+
+    fireEvent.change(screen.getByLabelText('القيمة'), { target: { value: '20' } });
+    await user.click(screen.getByRole('button', { name: 'حفظ' }));
+
+    expect(await screen.findByText('KFS20')).toBeInTheDocument();
+    expect(state.coupons[0]).toMatchObject({ code: 'KFS20', type: 'percent' });
+
+    await openAuditTrail(user);
+    expect(await screen.findByText('coupon.saved')).toBeInTheDocument();
+  });
+
+  it('flips a feature flag and records it in the audit trail', async () => {
+    const state = createStatefulGateway();
+    const user = await openConsole(state);
+
     await user.click(screen.getByRole('button', { name: 'الإعدادات' }));
     const flagRow = (await screen.findByText('orders.coupon_enabled')).closest('tr');
     expect(flagRow).not.toBeNull();
-    await user.click(within(flagRow as HTMLElement).getByRole('button'));
-    await waitFor(() => expect(state.settings.get('orders.coupon_enabled')).toBe(false));
+    const toggle = within(flagRow as HTMLElement).getByRole('button');
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
 
-    // Every write is visible in the audit trail.
-    await user.click(screen.getByRole('button', { name: 'التدقيق' }));
-    expect(await screen.findByText('restaurant.approved')).toBeInTheDocument();
-    expect(screen.getByText('zone.saved')).toBeInTheDocument();
-    expect(screen.getByText('coupon.saved')).toBeInTheDocument();
-    expect(screen.getByText('setting.updated')).toBeInTheDocument();
+    await user.click(toggle);
+    await waitFor(() => expect(state.settings.get('orders.coupon_enabled')).toBe(false));
+    const updatedRow = screen.getByText('orders.coupon_enabled').closest('tr') as HTMLElement;
+    expect(within(updatedRow).getByRole('button')).toHaveAttribute('aria-pressed', 'false');
+
+    await openAuditTrail(user);
+    expect(await screen.findByText('setting.updated')).toBeInTheDocument();
   });
 
   it('keeps the console closed for a non-admin account', async () => {
