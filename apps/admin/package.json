@@ -16,7 +16,7 @@
     "@kfs/design-tokens": "workspace:*",
     "@kfs/shared": "workspace:*",
     "@supabase/supabase-js": "^2.47.10",
-    "react": "^19.0.0",
+    "react": "^19.3.1",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
