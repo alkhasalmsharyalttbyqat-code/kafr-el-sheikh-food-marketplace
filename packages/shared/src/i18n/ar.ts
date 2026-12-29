@@ -243,9 +243,30 @@ export const ar = {
   'error.order.rate_limited': 'عدد الطلبات كبير، حاول بعد قليل',
   'error.order.network': 'تعذّر الوصول إلى الخادم، تحقق من الاتصال',
 
-  // Customer app (P8). The home feed is the first screen; the rest of the keys
-  // arrive with the screens that use them.
-  'customer.home.title': 'مطاعم كفر الشيخ',
+  // Customer app (P8). The location picker comes before the feed, because a
+  // delivery fee is a property of the zone, not of the city.
+  'customer.location.title': 'من أين تطلب؟',
+  'customer.location.subtitle': 'اختر المحافظة، ثم المدينة، ثم منطقة التوصيل',
+  'customer.location.pickGovernorate': 'المحافظة',
+  'customer.location.pickCity': 'المدينة',
+  'customer.location.pickZone': 'منطقة التوصيل',
+  'customer.location.step': 'الخطوة {step} من ٣',
+  'customer.location.loading': 'جارٍ تحميل مناطق التوصيل…',
+  'customer.location.error.title': 'تعذّر تحميل مناطق التوصيل',
+  'customer.location.empty.title': 'لا توجد مناطق توصيل متاحة',
+  'customer.location.empty.body': 'نفعّل التوصيل في مناطق جديدة قريبًا، جرّب لاحقًا',
+  'customer.location.back': 'رجوع',
+  'customer.location.change': 'تغيير المنطقة',
+  'customer.location.deliveringTo': 'التوصيل إلى',
+  'customer.location.zoneFee': 'التوصيل {amount}',
+  'customer.location.zoneMinOrder': 'أقل طلب {amount}',
+  'customer.location.zoneEta': 'خلال {min}–{max} دقيقة',
+  'customer.location.zoneCount': '{count} منطقة',
+  'customer.location.cityCount': '{count} مدينة',
+  'customer.location.stale': 'منطقتك السابقة لم تعد متاحة، اختر منطقة أخرى',
+  'customer.home.titleFor': 'مطاعم {city}',
+  'customer.restaurant.unserved': 'لا يخدم منطقتك',
+  'customer.home.title': 'المطاعم القريبة منك',
   'customer.home.subtitle': 'اختر مطعمك واطلب، والدفع عند الاستلام',
   'customer.home.loading': 'جارٍ تحميل المطاعم…',
   'customer.home.empty.title': 'لا توجد مطاعم متاحة الآن',

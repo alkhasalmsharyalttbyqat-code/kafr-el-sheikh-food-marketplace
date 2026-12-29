@@ -1,7 +1,7 @@
 import { createCatalogService, type CatalogGateway } from '@kfs/catalog';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
-import { CITY_ID, fakeGateway, page } from '../test/fixtures';
+import { CITY_ID, fakeGateway, page, restaurantRow } from '../test/fixtures';
 import { HOME_PAGE_SIZE, useHomeFeed } from './useHomeFeed';
 
 function setup(
@@ -140,5 +140,40 @@ describe('useHomeFeed', () => {
 
     await waitFor(() => expect(result.current.status).toBe('ready'));
     expect(listCityRestaurants).toHaveBeenCalledWith(expect.objectContaining({ zoneId }));
+  });
+
+  it('discards the first page of the previous zone when the zone changes', async () => {
+    const gate: { release: (() => void) | null } = { release: null };
+    const listCityRestaurants = jest.fn(async (input: { zoneId: string | null }) => {
+      if (input.zoneId === 'b1100000-0000-0000-0000-000000000001') {
+        await new Promise<void>((resolve) => {
+          gate.release = resolve;
+        });
+        return [restaurantRow({ slug: 'old-zone-shop', name_ar: 'مطعم المنطقة القديمة' })];
+      }
+      return [restaurantRow({ slug: 'new-zone-shop', name_ar: 'مطعم المنطقة الجديدة' })];
+    });
+
+    const service = createCatalogService(fakeGateway({ listCityRestaurants }));
+    const { result, rerender } = await renderHook(
+      ({ zoneId }: { zoneId: string }) => useHomeFeed(service, CITY_ID, zoneId),
+      { initialProps: { zoneId: 'b1100000-0000-0000-0000-000000000001' } },
+    );
+    expect(result.current.rows).toHaveLength(0);
+
+    rerender({ zoneId: 'b1100000-0000-0000-0000-000000000002' });
+
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.rows[0]?.slug).toBe('new-zone-shop');
+
+    gate.release?.();
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(result.current.rows.map((row) => row.slug)).not.toContain('old-zone-shop');
+    expect(listCityRestaurants).toHaveBeenLastCalledWith(
+      expect.objectContaining({ zoneId: 'b1100000-0000-0000-0000-000000000002' }),
+    );
   });
 });

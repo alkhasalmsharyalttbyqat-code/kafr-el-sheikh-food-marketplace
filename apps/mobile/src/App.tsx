@@ -8,17 +8,24 @@ import { t } from '@kfs/shared';
 
 import { StateMessage } from './components/StateMessage';
 import { cityCodeFrom, readMobileEnv } from './env';
-import { useCityId } from './hooks/useCityId';
+import { useCustomerLocation } from './hooks/useCustomerLocation';
+import { useLocations } from './hooks/useLocations';
+import { createLocationStore } from './lib/locationStore';
 import { createSecureStorage } from './lib/secureStore';
 import { createKfsClient } from './lib/supabase';
 import { HomeScreen } from './screens/HomeScreen';
+import { LocationScreen } from './screens/LocationScreen';
 import { createMobileCatalogService } from './services/catalog';
-import { cityLookupFor } from './services/city';
 import { colors, rtlText, sizes, spacing } from './theme';
 
+/**
+ * The composition root builds the client and the services once; every screen
+ * receives them as props (P8 rule). Location is chosen before the feed, so the
+ * customer never sees restaurants they cannot actually order from.
+ */
 export default function App() {
   const env = useMemo(() => readMobileEnv(), []);
-  const cityCode = useMemo(() => cityCodeFrom(), []);
+  const launchCityCode = useMemo(() => cityCodeFrom(), []);
   const storage = useMemo(() => createSecureStorage(SecureStore), []);
   const client = useMemo(
     () => (env.ok ? createKfsClient(env.data, storage) : null),
@@ -28,8 +35,10 @@ export default function App() {
     () => (client === null ? null : createMobileCatalogService(client)),
     [client],
   );
-  const lookup = useMemo(() => (client === null ? null : cityLookupFor(client)), [client]);
-  const city = useCityId(lookup, cityCode);
+  const locationStore = useMemo(() => createLocationStore(storage), [storage]);
+
+  const locations = useLocations(service);
+  const location = useCustomerLocation(locationStore, locations);
 
   return (
     <SafeAreaProvider>
@@ -40,25 +49,32 @@ export default function App() {
             title={t('customer.config.error.title')}
             body={t('customer.config.error.body')}
           />
-        ) : service === null || city.state.status === 'loading' ? (
+        ) : service === null || location.status === 'loading' ? (
           <View style={styles.centered} testID="app-loading">
             <ActivityIndicator color={colors.primary} />
             <Text style={styles.loadingText}>{t('customer.home.loading')}</Text>
           </View>
-        ) : city.state.status !== 'ready' ? (
-          <StateMessage
-            testID="city-error"
-            title={t('customer.home.error.title')}
-            body={
-              city.state.status === 'missing'
-                ? t('customer.city.missing')
-                : t('error.customer.network')
-            }
-            actionLabel={t('customer.home.retry')}
-            onAction={city.retry}
+        ) : location.choosing || location.selection === null ? (
+          <LocationScreen
+            directory={location.directory}
+            status={location.directoryStatus}
+            error={location.directoryError}
+            onRetry={location.reloadDirectory}
+            onSelect={location.choose}
+            onCancel={location.selection === null ? null : location.closePicker}
+            selectedZoneId={location.selection?.zoneId ?? null}
+            launchCityCode={launchCityCode}
+            notice={location.stale ? t('customer.location.stale') : null}
           />
         ) : (
-          <HomeScreen service={service} cityId={city.state.cityId} />
+          <HomeScreen
+            service={service}
+            cityId={location.selection.cityId}
+            zoneId={location.selection.zoneId}
+            zoneName={location.selection.zoneNameAr}
+            cityName={location.selection.cityNameAr}
+            onChangeZone={location.openPicker}
+          />
         )}
       </Shell>
     </SafeAreaProvider>

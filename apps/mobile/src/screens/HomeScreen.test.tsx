@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { t } from '@kfs/shared';
 
 import { HomeScreen } from './HomeScreen';
-import { CITY_ID, fakeGateway, page, restaurantRow } from '../test/fixtures';
+import { CITY_ID, fakeGateway, page, restaurantRow, ZONE_ID } from '../test/fixtures';
 
 function serviceWith(overrides: Partial<CatalogGateway>) {
   return createCatalogService(fakeGateway(overrides));
@@ -132,5 +132,94 @@ describe('HomeScreen', () => {
     // FlatList virtualises past the first window, so the count is the observable effect.
     await waitFor(() => expect(screen.getByText('13 مطعم')).toBeTruthy());
     expect(screen.getByText('هذه كل المطاعم المتاحة في منطقتك')).toBeTruthy();
+  });
+
+  it('shows a skeleton while the first page is in flight', async () => {
+    const gate: { release: (() => void) | null } = { release: null };
+    const service = serviceWith({
+      listCityRestaurants: async () => {
+        await new Promise<void>((resolve) => {
+          gate.release = resolve;
+        });
+        return page(2);
+      },
+    });
+
+    await render(<HomeScreen service={service} cityId={CITY_ID} zoneId={ZONE_ID} />);
+
+    expect(screen.getByTestId('home-loading')).toBeTruthy();
+    expect(screen.getByTestId('home-skeleton')).toBeTruthy();
+
+    gate.release?.();
+    await waitFor(() => expect(screen.getByTestId('home-list')).toBeTruthy());
+    expect(screen.queryByTestId('home-skeleton')).toBeNull();
+  });
+
+  it('names the chosen zone and lets the customer change it', async () => {
+    const onChangeZone = jest.fn();
+    const service = serviceWith({ listCityRestaurants: async () => page(1) });
+
+    await render(
+      <HomeScreen
+        service={service}
+        cityId={CITY_ID}
+        zoneId={ZONE_ID}
+        zoneName="وسط المدينة"
+        cityName="كفر الشيخ"
+        onChangeZone={onChangeZone}
+      />,
+    );
+
+    await waitFor(() => expect(screen.getByTestId('home-list')).toBeTruthy());
+    expect(screen.getByText('التوصيل إلى: وسط المدينة')).toBeTruthy();
+    expect(screen.getByText('مطاعم كفر الشيخ')).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId('home-change-zone'));
+    expect(onChangeZone).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends the zone id to the query so the server filters by it', async () => {
+    const listCityRestaurants = jest.fn(async () => page(1));
+    const service = serviceWith({ listCityRestaurants });
+
+    await render(<HomeScreen service={service} cityId={CITY_ID} zoneId={ZONE_ID} />);
+
+    await waitFor(() => expect(screen.getByTestId('home-list')).toBeTruthy());
+    expect(listCityRestaurants).toHaveBeenCalledWith(
+      expect.objectContaining({ cityId: CITY_ID, zoneId: ZONE_ID }),
+    );
+  });
+
+  it('marks a restaurant that does not deliver to the chosen zone', async () => {
+    const service = serviceWith({
+      listCityRestaurants: async () => [
+        restaurantRow({ slug: 'far-shop', name_ar: 'مطعم بعيد', delivery_fee_piastres: null }),
+      ],
+    });
+
+    await render(<HomeScreen service={service} cityId={CITY_ID} zoneId={ZONE_ID} />);
+
+    await waitFor(() => expect(screen.getByText('لا يخدم منطقتك')).toBeTruthy());
+    expect(screen.queryByText(/^التوصيل /)).toBeNull();
+  });
+
+  it('offers the zone picker from an empty feed', async () => {
+    const onChangeZone = jest.fn();
+    const service = serviceWith({ listCityRestaurants: async () => [] });
+
+    await render(
+      <HomeScreen
+        service={service}
+        cityId={CITY_ID}
+        zoneId={ZONE_ID}
+        zoneName="وسط المدينة"
+        onChangeZone={onChangeZone}
+      />,
+    );
+
+    await waitFor(() => expect(screen.getByTestId('home-empty')).toBeTruthy());
+    fireEvent.press(screen.getAllByText(t('customer.location.change'))[1] as never);
+
+    expect(onChangeZone).toHaveBeenCalledTimes(1);
   });
 });

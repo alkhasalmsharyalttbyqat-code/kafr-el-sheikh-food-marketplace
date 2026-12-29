@@ -215,6 +215,20 @@ Repository memory for future sessions. Keep it short and factual.
 - `useHomeFeed` separates `error` (first page failed, nothing to show) from
   `moreError` (a later page failed, the rows on screen stay valid) and exposes
   `refreshing` so `RefreshControl` does not spin during the first load.
+- Customer location (P8.1A, ADR-0021): `public.list_public_locations()` is the only
+  way the app learns the geography. It returns one row per active zone of an active
+  city of an active governorate; a city with no active zone returns nothing, and
+  `cities.governorate_id` is the publication switch (NULL = not offered). `anon`
+  has `EXECUTE` and no table grants on `governorates`.
+- The picker (`screens/LocationScreen.tsx`) walks governorate → city → zone and
+  auto-advances when a governorate has a single city. `useCustomerLocation` stores
+  the choice under `kfs.customer.location.v1` (ids + names), restores it before the
+  network, and sends the customer back to the picker when the directory no longer
+  contains the saved zone. `list_city_restaurants` remains the authority on the
+  zone: the app never assumes a zone is served.
+- `restaurant.delivery_fee_piastres === null` with a zone selected means the
+  restaurant does not price that zone; `availabilityOf` reports `unserved` instead
+  of printing a zero fee.
 - `pnpm db:types` writes through `packages/db-types/scripts/generate.mjs`: temp
   file + `assertComplete` + rename. Never go back to `supabase gen types > file`
   — a failed run truncated the file and broke every import.

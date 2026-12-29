@@ -26,6 +26,7 @@ decision log.
 | [0018](./0018-admin-session-storage-and-csp.md) | The admin session lives in the tab, and CSP is a deployment duty | Accepted |
 | [0019](./0019-admin-reads-need-aal2.md) | Administrative reads need the second factor too | Accepted |
 | [0020](./0020-administrative-writes-need-rpcs.md) | Administrative writes go through RPCs, and the grants say so | Accepted |
+| [0021](./0021-customer-location-directory.md) | The customer's location is a server-owned directory, not build-time config | Accepted |
 
 ## Adding a decision
 
