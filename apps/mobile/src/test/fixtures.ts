@@ -28,6 +28,7 @@ export function restaurantRow(overrides: Partial<CityRow> = {}): CityRow {
 export function fakeGateway(overrides: Partial<CatalogGateway> = {}): CatalogGateway {
   return {
     searchCatalog: async () => [],
+    listPublicLocations: async () => locationRows(),
     listCityRestaurants: async () => [],
     getPublicRestaurant: async () => null,
     insertRow: async () => ({ id: restaurantRow().id }),
@@ -53,4 +54,42 @@ export function page(count: number, cursor: string | null = null): CityRow[] {
       next_cursor: index === count - 1 ? cursor : null,
     }),
   );
+}
+
+export const GOVERNORATE_ID = '90000000-0000-0000-0000-000000000001';
+export const ZONE_ID = 'b1100000-0000-0000-0000-000000000001';
+export const ZONE_ID_2 = 'b1100000-0000-0000-0000-000000000002';
+
+/** Flat rows exactly as list_public_locations returns them. */
+export function locationRow(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    governorate_id: GOVERNORATE_ID,
+    governorate_code: 'kafr-el-sheikh',
+    governorate_name_ar: 'كفر الشيخ',
+    city_id: CITY_ID,
+    city_code: 'kafr-el-sheikh',
+    city_name_ar: 'كفر الشيخ',
+    city_timezone: 'Africa/Cairo',
+    city_currency: 'EGP',
+    zone_id: ZONE_ID,
+    zone_name_ar: 'وسط المدينة',
+    delivery_fee_piastres: 1500,
+    min_order_piastres: 5000,
+    eta_min_minutes: 15,
+    eta_max_minutes: 35,
+    ...overrides,
+  };
+}
+
+export function locationRows(): Record<string, unknown>[] {
+  return [
+    locationRow(),
+    locationRow({
+      zone_id: ZONE_ID_2,
+      zone_name_ar: 'حي الأربعين',
+      delivery_fee_piastres: 2000,
+      eta_min_minutes: 20,
+      eta_max_minutes: 45,
+    }),
+  ];
 }

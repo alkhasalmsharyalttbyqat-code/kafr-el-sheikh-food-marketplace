@@ -152,6 +152,7 @@ describe('cityNextCursorOf', () => {
 function gateway(overrides: Partial<CatalogGateway> = {}): CatalogGateway {
   return {
     searchCatalog: vi.fn(async () => []),
+    listPublicLocations: vi.fn(async () => []),
     listCityRestaurants: vi.fn(async () => [ROW]),
     getPublicRestaurant: vi.fn(async () => null),
     insertRow: vi.fn(async () => ({ id: RESTAURANT_ID })),
