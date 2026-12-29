@@ -2,8 +2,14 @@
 -- Every statement is idempotent (natural-key upsert + DO NOTHING), so re-running
 -- `supabase db reset` never duplicates rows and never overwrites operator edits.
 
-insert into public.cities (code, name_ar, is_active, timezone, currency)
-values ('kafr-el-sheikh', 'كفر الشيخ', true, 'Africa/Cairo', 'EGP')
+insert into public.governorates (code, name_ar, is_active)
+values ('kafr-el-sheikh', 'كفر الشيخ', true)
+on conflict (code) do update set name_ar = excluded.name_ar;
+
+insert into public.cities (code, governorate_id, name_ar, is_active, timezone, currency)
+select 'kafr-el-sheikh', g.id, 'كفر الشيخ', true, 'Africa/Cairo', 'EGP'
+from public.governorates g
+where g.code = 'kafr-el-sheikh'
 on conflict (code) do update set name_ar = excluded.name_ar;
 
 insert into public.coverage_zones (

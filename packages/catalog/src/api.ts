@@ -11,6 +11,7 @@ import {
   type CityListInput,
   type CityPage,
 } from './cityRestaurants';
+import { parseLocationRows, type LocationDirectory } from './locations';
 import { parsePublicRestaurant, type PublicRestaurant } from './publicRestaurant';
 import {
   buildSearchInput,
@@ -30,6 +31,7 @@ import {
 
 export interface CatalogGateway {
   searchCatalog(input: SearchInput): Promise<unknown>;
+  listPublicLocations(): Promise<unknown>;
   listCityRestaurants(input: CityListInput): Promise<unknown>;
   getPublicRestaurant(slug: string): Promise<unknown>;
   insertRow(table: string, row: Record<string, unknown>): Promise<unknown>;
@@ -142,6 +144,12 @@ export function createCatalogService(gateway: CatalogGateway) {
         rows: rows.data,
         nextCursor: cityNextCursorOf(rows.data),
       });
+    },
+
+    async locations(): Promise<CatalogResult<LocationDirectory>> {
+      const response = await call(() => gateway.listPublicLocations());
+      if (!response.ok) return response;
+      return parseLocationRows(response.data);
     },
 
     async publicPage(slug: string): Promise<CatalogResult<PublicRestaurant | null>> {

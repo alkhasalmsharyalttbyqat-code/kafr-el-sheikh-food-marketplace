@@ -83,17 +83,23 @@ isOneToOne: false
                   ]
                 },"cities": {
                   Row: {
-                    "code": string,"created_at": string,"currency": string,"id": string,"is_active": boolean,"name_ar": string,"timezone": string,"updated_at": string
+                    "code": string,"created_at": string,"currency": string,"governorate_id": string | null,"id": string,"is_active": boolean,"name_ar": string,"timezone": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "code": string,"created_at"?: string,"currency"?: string,"id"?: string,"is_active"?: boolean,"name_ar": string,"timezone"?: string,"updated_at"?: string
+                    "code": string,"created_at"?: string,"currency"?: string,"governorate_id"?: string | null,"id"?: string,"is_active"?: boolean,"name_ar": string,"timezone"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "code"?: string,"created_at"?: string,"currency"?: string,"id"?: string,"is_active"?: boolean,"name_ar"?: string,"timezone"?: string,"updated_at"?: string
+                    "code"?: string,"created_at"?: string,"currency"?: string,"governorate_id"?: string | null,"id"?: string,"is_active"?: boolean,"name_ar"?: string,"timezone"?: string,"updated_at"?: string
                   }
                   Relationships: [
-                    
+                    {
+      foreignKeyName: "cities_governorate_id_fkey"
+      columns: ["governorate_id"]
+isOneToOne: false
+      referencedRelation: "governorates"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"consent_log": {
                   Row: {
@@ -276,6 +282,20 @@ isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
     }
+                  ]
+                },"governorates": {
+                  Row: {
+                    "code": string,"created_at": string,"id": string,"is_active": boolean,"name_ar": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code": string,"created_at"?: string,"id"?: string,"is_active"?: boolean,"name_ar": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "code"?: string,"created_at"?: string,"id"?: string,"is_active"?: boolean,"name_ar"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
                   ]
                 },"menu_categories": {
                   Row: {
@@ -870,6 +890,11 @@ isOneToOne: false
 "list_city_restaurants":
 { Args: { "p_city": string,"p_cursor"?: string,"p_limit"?: number,"p_zone"?: string }; Returns: {
               "avg_prep_minutes": number,"cover_url": string,"delivery_fee_piastres": number,"description_ar": string,"eta_minutes": number,"has_schedule": boolean,"id": string,"is_accepting_orders": boolean,"is_open_now": boolean,"logo_url": string,"min_order_piastres": number,"name_ar": string,"next_cursor": string,"rating_avg": number,"rating_count": number,"slug": string,"zone_min_order_piastres": number
+            }[]
+                           },
+"list_public_locations":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "city_code": string,"city_currency": string,"city_id": string,"city_name_ar": string,"city_timezone": string,"delivery_fee_piastres": number,"eta_max_minutes": number,"eta_min_minutes": number,"governorate_code": string,"governorate_id": string,"governorate_name_ar": string,"min_order_piastres": number,"zone_id": string,"zone_name_ar": string
             }[]
                            },
 "order_contact":

@@ -49,6 +49,10 @@ export function createSupabaseCatalogGateway(client: SupabaseCatalogClient): Cat
       );
     },
 
+    async listPublicLocations() {
+      return unwrap(await client.rpc('list_public_locations'));
+    },
+
     async getPublicRestaurant(slug: string) {
       return unwrap(await client.rpc('get_public_restaurant', { p_slug: slug }));
     },
