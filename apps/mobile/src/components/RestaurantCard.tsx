@@ -4,13 +4,22 @@ import type { CityRow } from '@kfs/catalog';
 
 import { cardShadow, colors, radii, rtlText, sizes, spacing, weights } from '../theme';
 
-export type RestaurantAvailability = 'open' | 'closed' | 'paused' | 'unscheduled';
+export type RestaurantAvailability = 'open' | 'closed' | 'paused' | 'unscheduled' | 'unserved';
 
 /**
  * Open/closed is decided on the server (`is_open_now`) against the city time
  * zone, so the phone clock and the restaurant clock can never disagree.
+ *
+ * `unserved` is defensive: `list_city_restaurants` already drops restaurants
+ * that do not deliver to the chosen zone, so a row without zone pricing means
+ * the zone changed under the customer. Saying so is better than showing a fee
+ * of zero that the order would later reject.
  */
-export function availabilityOf(restaurant: CityRow): RestaurantAvailability {
+export function availabilityOf(
+  restaurant: CityRow,
+  zoneId: string | null = null,
+): RestaurantAvailability {
+  if (zoneId !== null && restaurant.delivery_fee_piastres === null) return 'unserved';
   if (!restaurant.is_accepting_orders) return 'paused';
   if (!restaurant.has_schedule) return 'unscheduled';
   return restaurant.is_open_now ? 'open' : 'closed';
@@ -40,14 +49,34 @@ const AVAILABILITY: Record<
     background: colors.surfaceAlt,
     ink: colors.inkMuted,
   },
+  unserved: {
+    label: t('customer.restaurant.unserved'),
+    background: colors.surfaceAlt,
+    ink: colors.inkMuted,
+  },
 };
+
+/**
+ * The zone can raise the minimum above the restaurant's own floor; the higher
+ * of the two is what the order will actually be checked against
+ * (`greatest(zone.min_order_piastres, restaurant.min_order_piastres)` in P5).
+ */
+export function minOrderOf(restaurant: CityRow): number {
+  return Math.max(restaurant.min_order_piastres, restaurant.zone_min_order_piastres ?? 0);
+}
 
 function initialOf(name: string): string {
   return Array.from(name.trim())[0] ?? '؟';
 }
 
-export function RestaurantCard({ restaurant }: { restaurant: CityRow }) {
-  const availability = availabilityOf(restaurant);
+export function RestaurantCard({
+  restaurant,
+  zoneId = null,
+}: {
+  readonly restaurant: CityRow;
+  readonly zoneId?: string | null;
+}) {
+  const availability = availabilityOf(restaurant, zoneId);
   const badge = AVAILABILITY[availability];
   const showEta = availability === 'open' && restaurant.eta_minutes !== null;
   const fee = restaurant.delivery_fee_piastres;
@@ -77,14 +106,16 @@ export function RestaurantCard({ restaurant }: { restaurant: CityRow }) {
         <View style={styles.metaRow}>
           <Text style={styles.meta}>
             {t('customer.restaurant.minOrder', {
-              amount: formatEGP(restaurant.min_order_piastres),
+              amount: formatEGP(minOrderOf(restaurant)),
             })}
           </Text>
-          <Text style={styles.meta}>
-            {fee === null || fee === 0
-              ? t('customer.restaurant.freeDelivery')
-              : t('customer.restaurant.deliveryFee', { amount: formatEGP(fee) })}
-          </Text>
+          {availability === 'unserved' || fee === null ? null : (
+            <Text style={styles.meta}>
+              {fee === 0
+                ? t('customer.restaurant.freeDelivery')
+                : t('customer.restaurant.deliveryFee', { amount: formatEGP(fee) })}
+            </Text>
+          )}
         </View>
 
         <View style={styles.metaRow}>
