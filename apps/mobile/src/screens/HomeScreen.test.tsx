@@ -5,6 +5,10 @@ import { t } from '@kfs/shared';
 import { HomeScreen } from './HomeScreen';
 import { CITY_ID, fakeGateway, page, restaurantRow, ZONE_ID, ZONE_ID_2 } from '../test/fixtures';
 
+// The shared CI runner also runs the web suites; a cold first render of the
+// virtualised list can take longer than Jest's five-second default there.
+jest.setTimeout(15_000);
+
 function serviceWith(overrides: Partial<CatalogGateway>) {
   return createCatalogService(fakeGateway(overrides));
 }

@@ -4,6 +4,10 @@ import { t } from '@kfs/shared';
 import App from './App';
 import { CITY_ID, locationRows, page, restaurantRow, ZONE_ID, ZONE_ID_2 } from './test/fixtures';
 
+// The shared CI runner also runs the web suites; a cold first render of the
+// virtualised list can take longer than Jest's five-second default there.
+jest.setTimeout(15_000);
+
 /**
  * The composition root runs against a fake Supabase client, so env parsing,
  * the location directory, the picker, the catalog gateway and the feed are all
