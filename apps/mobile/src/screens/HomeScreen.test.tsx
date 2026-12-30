@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { t } from '@kfs/shared';
 
 import { HomeScreen } from './HomeScreen';
-import { CITY_ID, fakeGateway, page, restaurantRow } from '../test/fixtures';
+import { CITY_ID, fakeGateway, page, restaurantRow, ZONE_ID, ZONE_ID_2 } from '../test/fixtures';
 
 function serviceWith(overrides: Partial<CatalogGateway>) {
   return createCatalogService(fakeGateway(overrides));
@@ -132,5 +132,120 @@ describe('HomeScreen', () => {
     // FlatList virtualises past the first window, so the count is the observable effect.
     await waitFor(() => expect(screen.getByText('13 مطعم')).toBeTruthy());
     expect(screen.getByText('هذه كل المطاعم المتاحة في منطقتك')).toBeTruthy();
+  });
+
+  it('uses the higher of the restaurant and zone minimums', async () => {
+    const service = serviceWith({
+      listCityRestaurants: async () => [restaurantRow({ zone_min_order_piastres: 7000 })],
+    });
+    await render(<HomeScreen service={service} cityId={CITY_ID} zoneId={ZONE_ID} />);
+
+    await waitFor(() => expect(screen.getByText('أقل طلب 70.00 ج.م')).toBeTruthy());
+    expect(screen.getByText('التوصيل 15.00 ج.م')).toBeTruthy();
+  });
+
+  it('marks zero delivery as free and never calls an unknown fee free', async () => {
+    const service = serviceWith({
+      listCityRestaurants: async () => [
+        restaurantRow({ slug: 'free-shop', name_ar: 'مطعم توصيل مجاني', delivery_fee_piastres: 0 }),
+        restaurantRow({
+          id: 'f1000000-0000-0000-0000-000000000077',
+          slug: 'unknown-fee',
+          name_ar: 'مطعم رسوم غير معروفة',
+          delivery_fee_piastres: null,
+        }),
+      ],
+    });
+    await render(<HomeScreen service={service} cityId={CITY_ID} zoneId={ZONE_ID} />);
+
+    await waitFor(() => expect(screen.getByText('مطعم توصيل مجاني')).toBeTruthy());
+    expect(screen.getByText('توصيل مجاني')).toBeTruthy();
+    expect(screen.getAllByText('توصيل مجاني')).toHaveLength(1);
+    expect(screen.getByText('لا يخدم منطقتك')).toBeTruthy();
+    expect(screen.queryByText(/^التوصيل /)).toBeNull();
+  });
+
+  it('names the confirmed zone and lets the customer change it', async () => {
+    const onChangeZone = jest.fn();
+    const service = serviceWith({ listCityRestaurants: async () => page(1) });
+
+    await render(
+      <HomeScreen
+        service={service}
+        cityId={CITY_ID}
+        zoneId={ZONE_ID}
+        zoneName="وسط المدينة"
+        cityName="كفر الشيخ"
+        onChangeZone={onChangeZone}
+      />,
+    );
+
+    await waitFor(() => expect(screen.getByTestId('home-list')).toBeTruthy());
+    expect(screen.getByText('التوصيل إلى: وسط المدينة')).toBeTruthy();
+    expect(screen.getByText('مطاعم كفر الشيخ')).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId('home-change-zone'));
+    expect(onChangeZone).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a static skeleton while the first page is in flight', async () => {
+    const gate: { release: (() => void) | null } = { release: null };
+    const service = serviceWith({
+      listCityRestaurants: async () => {
+        await new Promise<void>((resolve) => {
+          gate.release = resolve;
+        });
+        return page(2);
+      },
+    });
+
+    await render(<HomeScreen service={service} cityId={CITY_ID} zoneId={ZONE_ID} />);
+
+    expect(screen.getByTestId('home-loading')).toBeTruthy();
+    expect(screen.getByTestId('home-skeleton')).toBeTruthy();
+
+    gate.release?.();
+    await waitFor(() => expect(screen.getByTestId('home-list')).toBeTruthy());
+    expect(screen.queryByTestId('home-skeleton')).toBeNull();
+  });
+
+  it('drops the previous zone rows as soon as the location changes', async () => {
+    const gate: { release: (() => void) | null } = { release: null };
+    const listCityRestaurants = jest.fn(async (input: { zoneId: string | null }) => {
+      if (input.zoneId === ZONE_ID) {
+        return [
+          restaurantRow({
+            slug: 'old-zone-shop',
+            name_ar: 'مطعم المنطقة القديمة',
+          }),
+        ];
+      }
+      await new Promise<void>((resolve) => {
+        gate.release = resolve;
+      });
+      return [
+        restaurantRow({
+          id: 'f1000000-0000-0000-0000-000000000088',
+          slug: 'new-zone-shop',
+          name_ar: 'مطعم المنطقة الجديدة',
+        }),
+      ];
+    });
+    const service = serviceWith({ listCityRestaurants });
+
+    const view = await render(<HomeScreen service={service} cityId={CITY_ID} zoneId={ZONE_ID} />);
+    await waitFor(() => expect(screen.getByText('مطعم المنطقة القديمة')).toBeTruthy());
+
+    await view.rerender(<HomeScreen service={service} cityId={CITY_ID} zoneId={ZONE_ID_2} />);
+
+    expect(screen.queryByText('مطعم المنطقة القديمة')).toBeNull();
+    expect(screen.getByTestId('home-loading')).toBeTruthy();
+
+    gate.release?.();
+    await waitFor(() => expect(screen.getByText('مطعم المنطقة الجديدة')).toBeTruthy());
+    expect(screen.queryByText('مطعم المنطقة القديمة')).toBeNull();
+    expect(listCityRestaurants).toHaveBeenLastCalledWith(
+      expect.objectContaining({ cityId: CITY_ID, zoneId: ZONE_ID_2 }),
+    );
   });
 });

@@ -2,17 +2,15 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { t } from '@kfs/shared';
 
 import App from './App';
-import { CITY_ID, page } from './test/fixtures';
+import { CITY_ID, locationRows, page, restaurantRow, ZONE_ID, ZONE_ID_2 } from './test/fixtures';
 
 /**
- * The composition root is tested against a fake Supabase client, so the real
- * env parsing, city lookup, catalog gateway, hook and screen all run.
+ * The composition root runs against a fake Supabase client, so env parsing,
+ * the location directory, the picker, the catalog gateway and the feed are all
+ * the real implementations.
  */
 const mockRpc = jest.fn();
-const mockMaybeSingle = jest.fn();
-const mockEq = jest.fn(() => ({ maybeSingle: mockMaybeSingle }));
-const mockSelect = jest.fn(() => ({ eq: mockEq }));
-const mockFrom = jest.fn(() => ({ select: mockSelect }));
+const mockFrom = jest.fn();
 const mockCreateClient = jest.fn(() => ({ rpc: mockRpc, from: mockFrom }));
 
 jest.mock('@supabase/supabase-js', () => ({
@@ -37,12 +35,33 @@ function withoutConfig(): void {
   delete process.env.EXPO_PUBLIC_CITY_CODE;
 }
 
+function restaurantCalls(): unknown[][] {
+  return mockRpc.mock.calls.filter(([name]) => name === 'list_city_restaurants');
+}
+
+async function confirmZone(zoneId: string): Promise<void> {
+  fireEvent.press(screen.getByTestId(`zone-${zoneId}`));
+  await waitFor(() =>
+    expect(screen.getByTestId('location-confirm').props.accessibilityState).toEqual({
+      disabled: false,
+    }),
+  );
+  fireEvent.press(screen.getByTestId('location-confirm'));
+}
+
+async function chooseZone(zoneId: string = ZONE_ID): Promise<void> {
+  fireEvent.press(await screen.findByTestId('governorate-kafr-el-sheikh'));
+  await screen.findByTestId('location-zones');
+  await confirmZone(zoneId);
+}
+
 beforeEach(() => {
   jest.clearAllMocks();
   mockCreateClient.mockImplementation(() => ({ rpc: mockRpc, from: mockFrom }));
-  mockEq.mockImplementation(() => ({ maybeSingle: mockMaybeSingle }));
-  mockSelect.mockImplementation(() => ({ eq: mockEq }));
-  mockFrom.mockImplementation(() => ({ select: mockSelect }));
+  mockRpc.mockImplementation(async (name: string) => {
+    if (name === 'list_public_locations') return { data: locationRows(), error: null };
+    return { data: page(2), error: null };
+  });
 });
 
 describe('App', () => {
@@ -55,80 +74,156 @@ describe('App', () => {
     expect(mockCreateClient).not.toHaveBeenCalled();
   });
 
-  it('resolves the city once and renders the home feed', async () => {
+  it('asks for the location first and only loads the feed after confirm', async () => {
     withConfig();
-    mockMaybeSingle.mockResolvedValue({ data: { id: CITY_ID }, error: null });
-    mockRpc.mockResolvedValue({ data: page(2), error: null });
     await render(<App />);
 
+    expect(await screen.findByTestId('location-governorates')).toBeTruthy();
+    expect(restaurantCalls()).toHaveLength(0);
+
+    fireEvent.press(screen.getByTestId('governorate-kafr-el-sheikh'));
+    await screen.findByTestId('location-zones');
+    fireEvent.press(screen.getByTestId(`zone-${ZONE_ID}`));
+    await screen.findByText(t('customer.location.selected'));
+
+    expect(restaurantCalls()).toHaveLength(0);
+
+    fireEvent.press(screen.getByTestId('location-confirm'));
+
     expect(await screen.findByText('مطعم 1')).toBeTruthy();
-    expect(mockMaybeSingle).toHaveBeenCalledTimes(1);
-    expect(mockRpc).toHaveBeenCalledWith('list_city_restaurants', {
+    expect(restaurantCalls()[0]?.[1]).toEqual({
       p_city: CITY_ID,
-      p_zone: null,
+      p_zone: ZONE_ID,
       p_limit: 12,
       p_cursor: null,
     });
   });
 
-  it('explains a city code that the database does not know', async () => {
+  it('lets the customer switch zones from the feed header', async () => {
     withConfig();
-    mockMaybeSingle.mockResolvedValue({ data: null, error: null });
-    await render(<App />);
+    mockRpc.mockImplementation(async (name: string, args?: { p_zone?: string }) => {
+      if (name === 'list_public_locations') return { data: locationRows(), error: null };
+      if (args?.p_zone === ZONE_ID) {
+        return {
+          data: [restaurantRow({ slug: 'old-zone-shop', name_ar: 'مطعم المنطقة القديمة' })],
+          error: null,
+        };
+      }
+      return {
+        data: [
+          restaurantRow({
+            id: 'f1000000-0000-0000-0000-000000000088',
+            slug: 'new-zone-shop',
+            name_ar: 'مطعم المنطقة الجديدة',
+          }),
+        ],
+        error: null,
+      };
+    });
 
-    expect(await screen.findByTestId('city-error')).toBeTruthy();
-    expect(screen.getByText(t('customer.city.missing'))).toBeTruthy();
-    expect(mockRpc).not.toHaveBeenCalled();
+    await render(<App />);
+    await chooseZone();
+    await screen.findByText('مطعم المنطقة القديمة');
+
+    fireEvent.press(screen.getByTestId('home-change-zone'));
+    await screen.findByTestId('location-governorates');
+    fireEvent.press(screen.getByTestId('governorate-kafr-el-sheikh'));
+    await screen.findByTestId('location-zones');
+    await confirmZone(ZONE_ID_2);
+
+    await waitFor(() => expect(screen.getByText('مطعم المنطقة الجديدة')).toBeTruthy());
+    expect(screen.queryByText('مطعم المنطقة القديمة')).toBeNull();
+    expect(restaurantCalls().at(-1)?.[1]).toEqual(expect.objectContaining({ p_zone: ZONE_ID_2 }));
   });
 
-  it('never repeats the city lookup while the city is missing', async () => {
+  it('restores the confirmed zone when the picker is cancelled', async () => {
     withConfig();
-    mockMaybeSingle.mockResolvedValue({ data: null, error: null });
     await render(<App />);
+    await chooseZone();
+    await screen.findByText('مطعم 1');
 
-    await screen.findByTestId('city-error');
-    expect(mockMaybeSingle).toHaveBeenCalledTimes(1);
-    expect(mockRpc).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByTestId('home-change-zone'));
+    await screen.findByTestId('location-governorates');
+    fireEvent.press(screen.getByTestId('governorate-kafr-el-sheikh'));
+    await screen.findByTestId('location-zones');
+    fireEvent.press(screen.getByTestId(`zone-${ZONE_ID_2}`));
+    await screen.findByText(t('customer.location.selected'));
+    fireEvent.press(screen.getByTestId('location-cancel'));
+
+    await waitFor(() =>
+      expect(restaurantCalls().at(-1)?.[1]).toEqual(expect.objectContaining({ p_zone: ZONE_ID })),
+    );
   });
 
-  it('reports a city lookup failure as a network problem', async () => {
+  it('offers a retry when the directory cannot be reached on first run', async () => {
     withConfig();
-    mockMaybeSingle.mockResolvedValue({ data: null, error: { message: 'Failed to fetch' } });
-    await render(<App />);
+    mockRpc.mockImplementation(async (name: string) => {
+      if (name === 'list_public_locations') throw { message: 'Failed to fetch' };
+      return { data: page(1), error: null };
+    });
 
-    expect(await screen.findByTestId('city-error')).toBeTruthy();
-    expect(screen.getByText(t('error.customer.network'))).toBeTruthy();
+    await render(<App />);
+    expect(await screen.findByTestId('location-error')).toBeTruthy();
+
+    mockRpc.mockImplementation(async (name: string) => {
+      if (name === 'list_public_locations') return { data: locationRows(), error: null };
+      return { data: page(1), error: null };
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByText(t('customer.home.retry')));
+    });
+
+    expect(await screen.findByTestId('location-governorates')).toBeTruthy();
   });
 
   it('surfaces a first-page failure and retries it', async () => {
     withConfig();
-    mockMaybeSingle.mockResolvedValue({ data: { id: CITY_ID }, error: null });
-    mockRpc.mockRejectedValueOnce({ message: 'Failed to fetch' });
-    mockRpc.mockResolvedValue({ data: page(2), error: null });
-    await render(<App />);
+    mockRpc.mockImplementation(async (name: string) => {
+      if (name === 'list_public_locations') return { data: locationRows(), error: null };
+      return { data: null, error: { message: 'Failed to fetch' } };
+    });
 
+    await render(<App />);
+    await chooseZone();
     expect(await screen.findByTestId('home-error')).toBeTruthy();
+
+    mockRpc.mockImplementation(async (name: string) => {
+      if (name === 'list_public_locations') return { data: locationRows(), error: null };
+      return { data: page(2), error: null };
+    });
+
     await act(async () => {
       fireEvent.press(screen.getByText(t('customer.home.retry')));
     });
 
     expect(await screen.findByText('مطعم 1')).toBeTruthy();
     expect(screen.queryByTestId('home-error')).toBeNull();
-    expect(mockRpc).toHaveBeenCalledTimes(2);
-    expect(mockRpc).toHaveBeenLastCalledWith(
-      'list_city_restaurants',
-      expect.objectContaining({ p_cursor: null }),
-    );
   });
 
-  it('shows the empty state when the city has no restaurants yet', async () => {
+  it('shows the empty state when the zone has no restaurants yet', async () => {
     withConfig();
-    mockMaybeSingle.mockResolvedValue({ data: { id: CITY_ID }, error: null });
-    mockRpc.mockResolvedValue({ data: [], error: null });
+    mockRpc.mockImplementation(async (name: string) => {
+      if (name === 'list_public_locations') return { data: locationRows(), error: null };
+      return { data: [], error: null };
+    });
+
     await render(<App />);
+    await chooseZone();
 
     expect(await screen.findByTestId('home-empty')).toBeTruthy();
     expect(screen.getByText(t('customer.home.empty.title'))).toBeTruthy();
-    await waitFor(() => expect(mockRpc).toHaveBeenCalledTimes(1));
+  });
+
+  it('does not persist the chosen location across a remount', async () => {
+    withConfig();
+    const first = await render(<App />);
+    await chooseZone();
+    await screen.findByText('مطعم 1');
+
+    first.unmount();
+
+    await render(<App />);
+    expect(await screen.findByTestId('location-governorates')).toBeTruthy();
+    expect(screen.queryByTestId('home-list')).toBeNull();
   });
 });

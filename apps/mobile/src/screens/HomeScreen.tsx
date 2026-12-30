@@ -11,34 +11,79 @@ import { t } from '@kfs/shared';
 import type { CatalogFailure, CatalogService } from '@kfs/catalog';
 
 import { RestaurantCard } from '../components/RestaurantCard';
+import { RestaurantListSkeleton } from '../components/RestaurantCardSkeleton';
 import { StateMessage } from '../components/StateMessage';
 import { useHomeFeed } from '../hooks/useHomeFeed';
-import { colors, rtlText, sizes, spacing, weights } from '../theme';
+import { colors, radii, rtlText, sizes, spacing, weights } from '../theme';
 
 export interface HomeScreenProps {
   readonly service: CatalogService;
   readonly cityId: string | null;
   readonly zoneId?: string | null;
+  /** Shown in the header so the customer knows what the list is filtered by. */
+  readonly zoneName?: string | null;
+  readonly cityName?: string | null;
+  readonly onChangeZone?: (() => void) | null;
 }
 
-export function HomeScreen({ service, cityId, zoneId = null }: HomeScreenProps) {
+/**
+ * Remounts the feed when the confirmed location changes. That is what drops
+ * the previous zone's rows immediately: `useHomeFeed` keeps its rows while a
+ * refresh runs, and a refresh is the right behaviour for the same location.
+ */
+export function HomeScreen(props: HomeScreenProps) {
+  const locationKey = `${props.cityId ?? 'none'}|${props.zoneId ?? 'all'}`;
+  return <HomeFeed key={locationKey} {...props} />;
+}
+
+function HomeFeed({
+  service,
+  cityId,
+  zoneId = null,
+  zoneName = null,
+  cityName = null,
+  onChangeZone = null,
+}: HomeScreenProps) {
   const feed = useHomeFeed(service, cityId, zoneId);
   const isEmpty = feed.rows.length === 0;
+  const firstPageLoading = feed.status === 'loading' && isEmpty;
 
   return (
     <View style={styles.screen}>
       <View style={styles.header}>
-        <Text style={styles.title}>{t('customer.home.title')}</Text>
+        <Text style={styles.title}>
+          {cityName === null
+            ? t('customer.home.title')
+            : t('customer.home.titleFor', { city: cityName })}
+        </Text>
         <Text style={styles.subtitle}>{t('customer.home.subtitle')}</Text>
+
+        {zoneName === null ? null : (
+          <View style={styles.zoneRow}>
+            <Text style={styles.zoneText} numberOfLines={1}>
+              {t('customer.location.deliveringTo')}: {zoneName}
+            </Text>
+            {onChangeZone === null ? null : (
+              <Pressable
+                accessibilityRole="button"
+                onPress={onChangeZone}
+                style={({ pressed }) => [styles.zoneButton, pressed && styles.zoneButtonPressed]}
+                testID="home-change-zone"
+              >
+                <Text style={styles.zoneButtonText}>{t('customer.location.change')}</Text>
+              </Pressable>
+            )}
+          </View>
+        )}
+
         {feed.status === 'ready' && !isEmpty ? (
           <Text style={styles.count}>{t('customer.home.count', { count: feed.rows.length })}</Text>
         ) : null}
       </View>
 
-      {feed.status === 'loading' && isEmpty ? (
-        <View style={styles.centered} testID="home-loading">
-          <ActivityIndicator color={colors.primary} />
-          <Text style={styles.loadingText}>{t('customer.home.loading')}</Text>
+      {firstPageLoading ? (
+        <View testID="home-loading">
+          <RestaurantListSkeleton />
         </View>
       ) : feed.status === 'error' && isEmpty ? (
         <StateMessage
@@ -53,15 +98,17 @@ export function HomeScreen({ service, cityId, zoneId = null }: HomeScreenProps) 
           testID="home-empty"
           title={t('customer.home.empty.title')}
           body={t('customer.home.empty.body')}
-          actionLabel={t('customer.home.retry')}
-          onAction={feed.refresh}
+          actionLabel={
+            onChangeZone === null ? t('customer.home.retry') : t('customer.location.change')
+          }
+          onAction={onChangeZone ?? feed.refresh}
         />
       ) : (
         <FlatList
           testID="home-list"
           data={feed.rows}
           keyExtractor={(item) => item.id}
-          renderItem={({ item }) => <RestaurantCard restaurant={item} />}
+          renderItem={({ item }) => <RestaurantCard restaurant={item} zoneId={zoneId} />}
           contentContainerStyle={styles.listContent}
           refreshControl={
             <RefreshControl
@@ -156,23 +203,43 @@ const styles = StyleSheet.create({
     color: colors.inkMuted,
     fontSize: sizes.sm,
   },
+  zoneRow: {
+    marginTop: spacing.xs,
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    backgroundColor: colors.primarySoft,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+  },
+  zoneText: {
+    ...rtlText,
+    flexShrink: 1,
+    color: colors.primaryDark,
+    fontSize: sizes.sm,
+    fontWeight: weights.semibold,
+  },
+  zoneButton: {
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+  },
+  zoneButtonPressed: {
+    backgroundColor: colors.surface,
+  },
+  zoneButtonText: {
+    ...rtlText,
+    color: colors.primaryDark,
+    fontSize: sizes.xs,
+    fontWeight: weights.bold,
+  },
   count: {
     ...rtlText,
     color: colors.primaryDark,
     fontSize: sizes.xs,
     fontWeight: weights.semibold,
-  },
-  centered: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-  },
-  loadingText: {
-    ...rtlText,
-    textAlign: 'center',
-    color: colors.inkMuted,
-    fontSize: sizes.sm,
   },
   listContent: {
     padding: spacing.lg,
