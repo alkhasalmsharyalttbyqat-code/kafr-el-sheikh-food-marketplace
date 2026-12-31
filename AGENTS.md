@@ -218,3 +218,31 @@ Repository memory for future sessions. Keep it short and factual.
 - `pnpm db:types` writes through `packages/db-types/scripts/generate.mjs`: temp
   file + `assertComplete` + rename. Never go back to `supabase gen types > file`
   — a failed run truncated the file and broke every import.
+
+### Customer location (P8.1)
+
+- The location directory is server data: use `CatalogService.locations()` through
+  `useLocations`/`useCustomerLocation`. Do not query `governorates`, `cities` or
+  `coverage_zones` from the app, and do not add a second directory implementation.
+- `findSelection(directory, cityId, zoneId)` is the only validator. Do not build a
+  `LocationSelection` from raw ids; `null` means the pair is gone and the customer
+  must choose again. The server re-checks the zone in `list_city_restaurants` and
+  `place_order`, so the client check is for a useful error, not authority.
+- Only `onConfirm` → `store.select` promotes a zone to a confirmed choice. The first
+  zone is a suggestion; never present it as the customer's address.
+- The location store (`createLocationStore` / `defaultLocationStore`) is in memory
+  only. It does not survive an app restart and does not sync across devices. Add
+  persistence as a separate design (and update ADR-0021), not by quietly writing
+  `expo-secure-store`.
+- The feed always passes the confirmed `zoneId`. `list_city_restaurants` is the
+  eligibility filter: never show a restaurant without a `restaurant_delivery_zones`
+  row for that zone, and never treat `delivery_fee_piastres = NULL` as free.
+- Restaurant money comes from `restaurant_delivery_zones`, not `coverage_zones`.
+  The card minimum is `max(restaurant.min_order_piastres, zone_min_order_piastres)`;
+  the order path uses the same per-zone row. Do not compute prices on the client.
+- Keep the public read path: `list_public_locations` and `list_city_restaurants` are
+  `SECURITY DEFINER`, `search_path = ''`, and granted to `anon`/`authenticated`.
+  Do not grant direct table reads or writes to make an app query work (ADR-0013/0020).
+- Any change to the picker, store, feed location key or zone-aware card needs the
+  matching tests (`locationStore`, `useCustomerLocation`, `LocationScreen`, `App`,
+  `HomeScreen`). Do not change the location ADR without a new one.
