@@ -18,6 +18,10 @@ insert into public.coverage_zones (id, city_id, name_ar, delivery_fee_piastres, 
   ('b1200000-0000-0000-0000-000000000009', 'b1000000-0000-0000-0000-00000000000a', 'منطقة معطلة', 2500, false),
   ('b2200000-0000-0000-0000-000000000008', 'b2000000-0000-0000-0000-00000000000b', 'منطقة معطلة ب', 2500, false);
 
+insert into public.governorates (id, code, name_ar, is_active) values
+  ('90000000-0000-0000-0000-000000000008', 'rls-gov-active', 'محافظة نشطة', true),
+  ('90000000-0000-0000-0000-000000000009', 'rls-gov-off', 'محافظة معطلة', false);
+
 insert into public.restaurant_invites (id, restaurant_id, email, role, token_hash, expires_at)
 values ('d9000000-0000-0000-0000-000000000009', 'f1000000-0000-0000-0000-000000000001',
         'invite@example.test', 'staff', repeat('a', 64), now() + interval '1 day');
@@ -51,7 +55,7 @@ insert into public.restaurant_members (id, restaurant_id, user_id, role) values
   ('d5000000-0000-0000-0000-000000000005', 'f3000000-0000-0000-0000-000000000003',
    'e4000000-0000-0000-0000-000000000004', 'owner');
 
-select plan(72);
+select plan(78);
 
 -- ── The helpers answer only for aal2 ────────────────────────────────────────
 
@@ -254,6 +258,39 @@ set local request.jwt.claims = '{"sub":"c1000000-0000-0000-0000-000000000001","r
 select is((select count(*) from public.restaurant_applications
             where id = 'ae000000-0000-0000-0000-000000000001'), 1::bigint,
   'applicant still reads their own application without a second factor');
+
+-- ── governorates ────────────────────────────────────────────────────────────
+
+reset role;
+set local request.jwt.claims = '';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"50000000-0000-0000-0000-000000000001","role":"authenticated","aal":"aal1"}';
+
+select is(app.is_super_admin_mfa(), false,
+  'aal1 super admin is not a platform administrative reader');
+select is((select count(*) from public.governorates
+            where id = '90000000-0000-0000-0000-000000000009'), 0::bigint,
+  'aal1 super admin cannot read the inactive governorate');
+
+set local request.jwt.claims = '{"sub":"50000000-0000-0000-0000-000000000001","role":"authenticated","aal":"aal2"}';
+
+select is(app.is_super_admin_mfa(), true,
+  'aal2 super admin is a platform administrative reader');
+select is((select count(*) from public.governorates
+            where id = '90000000-0000-0000-0000-000000000009'), 1::bigint,
+  'aal2 super admin reads the inactive governorate');
+
+reset role;
+set local request.jwt.claims = '';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"c1000000-0000-0000-0000-000000000001","role":"authenticated","aal":"aal1"}';
+
+select is((select count(*) from public.governorates
+            where id = '90000000-0000-0000-0000-000000000008'), 1::bigint,
+  'ordinary authenticated user reads the active governorate');
+select is((select count(*) from public.governorates
+            where id = '90000000-0000-0000-0000-000000000009'), 0::bigint,
+  'ordinary authenticated user cannot read the inactive governorate');
 
 -- ── cities ──────────────────────────────────────────────────────────────────
 
